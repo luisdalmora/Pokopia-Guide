@@ -1,15 +1,15 @@
 :root {
-  --bg: #faf7ee;
-  --paper: #fffefb;
-  --ink: #392d34;
-  --muted: #76686a;
-  --edge: #e9e2d6;
-  --soft: #f7f2ea;
-  --wine: #802c49;
+  --bg: #f3f7ff;
+  --paper: #ffffff;
+  --ink: #243551;
+  --muted: #546784;
+  --edge: #dae4f3;
+  --soft: #eef4fd;
+  --wine: #3856a5;
   --on: #fff;
-  --light: #f8e5e8;
-  --green: #327058;
-  --hero: #82304c;
+  --light: #e0eaff;
+  --green: #10766c;
+  --hero: #386fc1;
   --shadow: 0 3px 0 #52312509;
   font:
     15px "Nunito",
@@ -18,17 +18,17 @@
     sans-serif;
 }
 :root[data-theme="Dark"] {
-  --bg: #10251f;
-  --paper: #1a352d;
-  --ink: #f0f7ee;
-  --muted: #b0c5ba;
-  --edge: #325045;
-  --soft: #234439;
-  --wine: #98ebbe;
-  --on: #123a2b;
-  --light: #295640;
-  --green: #a1e9bb;
-  --hero: #215844;
+  --bg: #11182a;
+  --paper: #1c2841;
+  --ink: #f3f6ff;
+  --muted: #b8c9e7;
+  --edge: #334563;
+  --soft: #243353;
+  --wine: #a6c9ff;
+  --on: #102248;
+  --light: #304972;
+  --green: #76dccb;
+  --hero: #344f99;
   color-scheme: dark;
 }
 * {
@@ -233,7 +233,7 @@ main.wrap {
   margin: 0 0 18px;
 }
 .hero button {
-  color: #70233f;
+  color: #254689;
   background: #fff5df;
 }
 .art {
@@ -282,7 +282,7 @@ main.wrap {
   grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
 }
 .stats {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
 }
 .stat {
   display: block;
@@ -667,17 +667,17 @@ footer {
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="Auto"] {
-    --bg: #10251f;
-    --paper: #1a352d;
-    --ink: #f0f7ee;
-    --muted: #b0c5ba;
-    --edge: #325045;
-    --soft: #234439;
-    --wine: #98ebbe;
-    --on: #123a2b;
-    --light: #295640;
-    --green: #a1e9bb;
-    --hero: #215844;
+    --bg: #11182a;
+    --paper: #1c2841;
+    --ink: #f3f6ff;
+    --muted: #b8c9e7;
+    --edge: #334563;
+    --soft: #243353;
+    --wine: #a6c9ff;
+    --on: #102248;
+    --light: #304972;
+    --green: #76dccb;
+    --hero: #344f99;
     color-scheme: dark;
   }
 }
@@ -701,5 +701,232 @@ footer {
   }
   .hero .art span:first-child {
     transform: scale(1.36);
+  }
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 15% 2%, var(--light), transparent 48%), var(--bg);
+  min-height: 100vh;
+}
+header {
+  box-shadow: 0 4px 20px #1e488908;
+}
+nav button {
+  border-radius: 18px;
+  gap: 5px;
+}
+nav .sprite {
+  transition: transform 0.18s;
+}
+nav button:hover .sprite,
+nav button.active .sprite {
+  transform: translateY(-3px) rotate(-6deg);
+}
+nav .active {
+  box-shadow: inset 0 -3px #6c9cff;
+}
+.panel,
+.hero {
+  box-shadow: 0 7px 22px #102f6210;
+}
+.hero {
+  background:
+    radial-gradient(circle at 79% 90%, #ffda78 0 15%, transparent 15.2%),
+    radial-gradient(ellipse at 89% 135%, #5bcac8 0 36%, transparent 36.2%),
+    linear-gradient(115deg, var(--hero) 25%, #549fe3 85%);
+  border-radius: 32px;
+}
+.hero button {
+  background: #ffdf82;
+  border-radius: 30px;
+}
+.import {
+  width: fit-content;
+  padding: 10px 16px;
+  border-radius: 15px;
+  font-weight: bold;
+}
+.flavors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.flavor.panel {
+  border: 2px solid var(--flavor);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 26px;
+}
+.flavor h2 {
+  margin: 0;
+  text-align: center;
+  padding: 9px;
+  background: var(--flavor);
+  color: #192842;
+}
+.tier {
+  display: grid;
+  grid-template-columns: 1fr 27%;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 10px;
+  min-height: 124px;
+  background: color-mix(in srgb, var(--flavor) 7%, var(--paper));
+}
+.tier + .tier {
+  border-top: 1px solid var(--flavor);
+}
+.tier strong {
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.foods {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.foods button {
+  border: 1px solid color-mix(in srgb, var(--flavor) 65%, var(--edge));
+  flex: 1 1 65px;
+  max-width: 128px;
+  font-size: 12px;
+  flex-direction: column;
+  padding: 7px 3px;
+  gap: 4px;
+  line-height: 1.2;
+}
+.mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 20px;
+  flex-wrap: wrap;
+}
+.atlas {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
+  max-width: 1100px;
+  margin: 16px auto;
+  align-items: start;
+}
+.atlas .view {
+  width: 100%;
+  height: auto;
+  max-width: 78vh;
+  margin: auto;
+}
+.atlas .board {
+  padding: 10px;
+  background: var(--paper);
+}
+.atlas .board .bar {
+  justify-content: center;
+  padding: 4px 0 9px;
+}
+.atlas .board:fullscreen .view {
+  max-width: 78vh;
+}
+.atlas .pin {
+  background: #fff;
+  border: 3px solid #f26d68;
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  box-shadow: 0 2px 5px #19294370;
+}
+.atlas .pin.gold {
+  border-color: #efad27;
+}
+.atlas .pin.purple {
+  border-color: #8855d6;
+}
+.atlas .pin.mint {
+  border-color: #28b79e;
+  color: #13796d;
+}
+.atlas .pin:hover,
+.atlas .pin.chosen {
+  outline: 3px solid #27418c;
+  z-index: 4;
+}
+.atlas .scroll {
+  max-height: 65vh;
+}
+.atlas .scroll .line {
+  gap: 6px;
+  border-bottom: 1px solid var(--edge);
+}
+.atlas .scroll button {
+  flex: 1;
+  text-align: left;
+  justify-content: start;
+  font-size: 14px;
+}
+.atlas .scroll input:checked + button {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.atlas h3 {
+  margin: 3px 0 8px;
+}
+.maptools {
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+@media (max-width: 930px) {
+  .flavors {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .atlas {
+    grid-template-columns: 1fr;
+  }
+  .atlas .scroll {
+    max-height: 45vh;
+  }
+}
+@media (max-width: 610px) {
+  .tier {
+    display: flex;
+    flex-direction: column-reverse;
+    min-height: 0;
+  }
+  .foods {
+    width: 100%;
+  }
+  .foods button {
+    min-width: 68px;
+  }
+  .atlas .pin {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    border-width: 2px;
+  }
+  .pin .sprite {
+    transform: scale(0.84);
+  }
+  .hero .art {
+    right: 7%;
+    bottom: -5%;
+  }
+  .hero p {
+    font-size: 0.86rem;
+  }
+  .hero h1 {
+    font-size: 1.9rem;
+  }
+  .hero button {
+    font-size: 13px;
+  }
+  .top {
+    justify-content: space-between;
+  }
+  .atlas .board {
+    padding: 6px;
   }
 }

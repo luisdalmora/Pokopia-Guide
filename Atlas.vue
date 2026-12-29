@@ -12,7 +12,65 @@ import {
   Leaf,
   Heart,
 } from "lucide-vue-next";
-const p = defineProps(["pins", "s", "areas", "toggle", "open", "focus"]);
+import Sprite from "./Sprite.vue";
+const p = defineProps([
+  "db",
+  "save",
+  "read",
+  "pins",
+  "s",
+  "areas",
+  "toggle",
+  "open",
+  "focus",
+]);
+const mapKey = computed(() => "terrain:" + layer.value);
+const personal = ref(""),
+  terrainStatus = ref("");
+let rev = 0;
+async function loadTerrain() {
+  const run = ++rev;
+  personal.value = "";
+  terrainStatus.value = "";
+  const src = await p.read(mapKey.value);
+  if (run === rev) personal.value = src || "";
+}
+async function setTerrain(e) {
+  const key = mapKey.value;
+  try {
+    let data = "";
+    if (e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      e.target.value = "";
+      if (
+        !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
+        f.size > 8000000
+      )
+        throw Error();
+      data = await new Promise((ok, no) => {
+        const reader = new FileReader();
+        reader.onload = () => ok(reader.result);
+        reader.onerror = no;
+        reader.readAsDataURL(f);
+      });
+      const img = new Image();
+      img.src = data;
+      await img.decode();
+    }
+    await p.save(key, data);
+    await loadTerrain();
+  } catch {
+    terrainStatus.value = "Choose a JPG, PNG or WebP under 8 MB.";
+  }
+}
+function locate(t) {
+  sel.value = t;
+  zoom(2.5);
+  const v = box.value.querySelector(".view");
+  dx.value = (0.5 - t.left / 100) * v.clientWidth * scale.value;
+  dy.value = (0.5 - t.top / 100) * v.clientHeight * scale.value;
+}
 const referenceUrl = "/reference.webp";
 const localMap = import.meta.env.VITE_LOCAL_REFERENCE === "yes";
 const box = ref(),
@@ -61,6 +119,7 @@ function autoFloor() {
         : "Surface";
 }
 autoFloor();
+watch(mapKey, loadTerrain, { immediate: true });
 watch(floor, () => {
   reset();
   sel.value = null;
@@ -189,9 +248,9 @@ const marks = {
         {{ k }}
       </option>
     </select>
-    Name your pin, then tap the grid.
+    Name your pin, then tap the map.
   </div>
-  <div class="split">
+  <div class="split atlas">
     <div class="board panel" ref="box">
       <div class="bar">
         <button aria-label="Zoom in" @click="zoom(scale * 1.4)"><Plus /></button
@@ -211,6 +270,12 @@ const marks = {
       </div>
       <div
         class="view"
+        :style="{
+          aspectRatio:
+            [481 / 477, 533 / 548, 469 / 533, 686 / 689, 1, 1, 1, 471 / 532, 1][
+              layer
+            ] || 1,
+        }"
         @wheel.prevent="zoom(scale * ($event.deltaY < 0 ? 1.2 : 0.83))"
         @pointerdown="down"
         @pointermove="move"
@@ -224,7 +289,11 @@ const marks = {
           class="plane"
           :style="{
             backgroundImage:
-              layer >= 0 ? 'url(/map' + layer + '.svg)' : undefined,
+              layer >= 0 && personal
+                ? 'url(' + personal + ')'
+                : layer >= 0
+                  ? 'url(/map' + layer + '.svg)'
+                  : undefined,
             backgroundSize: layer >= 0 ? '100% 100%' : undefined,
             transform:
               'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')',
@@ -234,6 +303,7 @@ const marks = {
             v-for="t in list"
             :key="t.id"
             class="pin"
+            :aria-label="t.name"
             :title="t.name"
             :class="[
               t.color,
@@ -246,7 +316,10 @@ const marks = {
             }"
             @click="sel = t"
           >
-            <component :is="marks[t.cat]" />
+            <Sprite v-if="t.item" :d="db[t.item]" :size="25" /><component
+              v-else
+              :is="marks[t.cat]"
+            />
           </button>
         </div>
       </div>
@@ -270,32 +343,37 @@ const marks = {
       </div>
     </div>
     <section class="panel">
-      <h3>Field coordinates</h3>
-      <p>
-        <template v-if="layer >= 0"
-          >Approximate terrain and positions. Coordinates shows all catalog
-          points across floors and your older grid pins.
-          <span v-if="region === 1"
-            >Two points fall outside the survey.</span
-          ></template
+      <div class="line">
+        <h3>Finds</h3>
+        <small
+          >{{ list.filter((t) => s.flags[t.id]).length }} /
+          {{ list.length }}</small
         >
-        <template v-else
-          >Relative X/Z grid. Personal pins stay on the layer where you placed
-          them.</template
-        >
-      </p>
-      <p v-if="layer >= 0">
-        <a href="https://pokopia.cv/maps" target="_blank" rel="noopener"
-          >Pokopia.cv</a
-        >
-        ·
-        <a
-          href="https://pokopiamap.com/map/bubbly-basin"
-          target="_blank"
-          rel="noopener"
-          >Pokopia Map</a
-        >
-      </p>
+      </div>
+      <details class="maptools" v-if="layer >= 0">
+        <summary>
+          {{ personal ? "Your screenshot" : "Terrain estimate" }} · Map options
+        </summary>
+        <p>
+          Positions are approximate. Coordinates includes every floor and older
+          pins.<span v-if="region === 1"> Two finds only appear there.</span>
+        </p>
+        <p>Use a screenshot cropped to the map edges on this device.</p>
+        <label class="import primary"
+          >Use game screenshot<input
+            hidden
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            @change="setTerrain"
+        /></label>
+        <button v-if="personal" @click="setTerrain(null)">
+          Restore diagram</button
+        >{{ terrainStatus }}
+        <p>
+          <a href="https://pokopia.cv/maps">Pokopia.cv</a> ·
+          <a href="https://pokopiamap.com/map/bubbly-basin">Pokopia Map</a>
+        </p>
+      </details>
       <details v-if="localMap && s.area === areas[0]">
         <summary>View supplied reference map</summary>
         <img :src="referenceUrl" style="width: 100%" />
@@ -306,13 +384,9 @@ const marks = {
             type="checkbox"
             :checked="s.flags[t.id]"
             @change="toggle(t.id)"
-          /><button
-            @click="
-              sel = t;
-              reset();
-            "
-          >
-            {{ t.name }}
+          /><button @click="locate(t)">
+            <Sprite v-if="t.item" :d="db[t.item]" :size="34" />{{ t.name
+            }}<small v-if="t.count > 1">×{{ t.count }}</small>
           </button>
         </div>
       </div>

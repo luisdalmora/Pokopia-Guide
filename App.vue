@@ -37,6 +37,19 @@ const { db, pins, areas, read, save } = defineProps([
   "read",
   "save",
 ]);
+const navArt = [
+  null,
+  "p79-2",
+  "h1",
+  "i319",
+  "i2045",
+  "c22",
+  "i2340",
+  "i99",
+  "h2",
+  "p108-1",
+  null,
+];
 const menus = [
     "Dashboard",
     "Pokédex",
@@ -47,7 +60,7 @@ const menus = [
     "Items",
     "Housing",
     "My Paradise",
-    "Quests",
+    "Mosslax",
     "More",
   ],
   icons = [
@@ -60,12 +73,11 @@ const menus = [
     Backpack,
     House,
     Trees,
-    ScrollText,
+    CookingPot,
     Ellipsis,
   ],
   extra = [
     "Calculator",
-    "Mosslax",
     "Favorites",
     "Field assistant",
     "Backup & sync",
@@ -91,7 +103,6 @@ const labels = {
   Crafting: ["Learned", "Crafted"],
   Items: ["Obtained"],
   Housing: ["Built"],
-  Quests: ["Completed"],
 };
 const meals = {
   Soup: "#9f6bd4",
@@ -100,19 +111,92 @@ const meals = {
   "Hamburger Steak": "#f18a3a",
   Bread: "#e9b929",
 };
-const goals = {
-  Neutral: "Friendship",
-  Sweet: "Ancient artifacts",
-  Dry: "Rare feathers",
-  Bitter: "Rare items",
-  Sour: "Shop offers and discounts",
-  Spicy: "Habitat appearances",
-};
+const boosts = [
+  [
+    "Neutral",
+    "#92a2b4",
+    [
+      "Leppa Berry|Lum Berry|Bruised berry|Curry and rice|Fresh Water",
+      "Simple salad|Simple soup|Simple bread|Simple hamburger steak",
+      "Vibrant hamburger steak",
+    ],
+    ["Slightly more friendship", "More friendship", "Much more friendship"],
+  ],
+  [
+    "Sour",
+    "#ebbe38",
+    [
+      "Aspear Berry|Tomato|Soda Pop",
+      "Shredded salad|Leppa bread|Tomato hamburger steak",
+      "Flavorful soup",
+    ],
+    [
+      "+1 daily shop discount",
+      "+2 daily shop discounts",
+      "+3 daily shop discounts",
+    ],
+  ],
+  [
+    "Dry",
+    "#a49af2",
+    [
+      "Chesto Berry|Wheat|Cave mushrooms|Roserade Tea",
+      "Mushroom soup|Mushroom hamburger steak",
+      "Crushed-berry salad",
+    ],
+    [
+      "Slightly more Lugia & Ho-Oh spawns",
+      "More Lugia & Ho-Oh spawns",
+      "Many more Lugia & Ho-Oh spawns",
+    ],
+  ],
+  [
+    "Sweet",
+    "#f38eb6",
+    [
+      "Pecha Berry|Bean|Common Candy|Rare Candy|Moomoo Milk coffee",
+      "Leppa salad|Potato hamburger steak",
+      "Fluffy bread",
+    ],
+    ["+3 treasures per area", "+6 treasures per area", "+9 treasures per area"],
+  ],
+  [
+    "Bitter",
+    "#a1d660",
+    [
+      "Rawst Berry|Potato|Seaweed",
+      "Seaweed salad|Seaweed soup|Recycled bread",
+      "Bitter hamburger steak",
+    ],
+    [
+      "+1 ripple per area · Slightly more Stardust",
+      "+2 ripples per area · More Stardust",
+      "+3 ripples per area · Much more Stardust",
+    ],
+  ],
+  [
+    "Spicy",
+    "#ffae51",
+    [
+      "Fresh carrot|Chili Sauce",
+      "Electrifying soup|Carrot bread",
+      "Crouton salad|Healthy soup|Bread bowl",
+    ],
+    [
+      "Slightly more habitat spawns",
+      "More habitat spawns",
+      "Many more habitat spawns",
+    ],
+  ],
+];
+const food = (name) =>
+  section("Cooking").find((x) => x.name === name) ||
+  section("Items").find((x) => x.cat === "Food" && x.name === name);
 const all = Object.values(db),
   catalog = all.filter((d) => d.section !== "Options"),
   section = (k) => catalog.filter((d) => d.section === k);
 const theme = ref(localStorage.theme || "Auto"),
-  world = ref(localStorage.world || "Main game"),
+  world = ref("Main game"),
   s = ref(empty()),
   ready = ref(false),
   note = ref(""),
@@ -127,7 +211,6 @@ const theme = ref(localStorage.theme || "Auto"),
   focus = ref(""),
   stack = ref([]),
   undo = ref(null),
-  flav = ref("Neutral"),
   task = ref(""),
   daily = ref(false),
   house = ref(""),
@@ -159,15 +242,46 @@ async function load(w) {
   await pendingSave.catch(() => {});
   let v = await read(profileKey(w));
   if (token !== loading) return;
+  if (
+    import.meta.env.VITE_LOCAL_REFERENCE === "yes" &&
+    !account.value &&
+    !(await read("capture-import-v1")) &&
+    (!v || valid(v, db))
+  ) {
+    try {
+      const input = await (await fetch("/progress.json")).json();
+      const accepted = new Set(catalog.map(track));
+      if (
+        input.format === "pokopia-checks-1" &&
+        input.checks.every((k) => accepted.has(k))
+      ) {
+        if (v) await save(profileKey(w) + "-previous", v);
+        v = v || empty();
+        for (const k of input.checks) v.flags[k] = true;
+        await save(profileKey(w), v);
+        await save("capture-import-v1", true);
+      }
+    } catch {}
+  }
   if (v && !valid(v, db)) {
     note.value = "Invalid profile. Original preserved. Restore a backup.";
     page.value = "Backup & sync";
     return;
   }
   world.value = localStorage.world = w;
+  if (v && !areas.includes(v.area)) v.area = areas[0];
+  if (v)
+    for (const x of catalog) {
+      if (
+        (x.section === "Pokédex" &&
+          (v.flags[x.id + "Friend"] || v.flags[x.id + "Seen"])) ||
+        (x.section === "Habitat Dex" && v.flags[x.id + "Built"])
+      )
+        v.flags[reg(x)] ??= true;
+    }
   s.value = v || {
     ...empty(),
-    area: w === "Cloud Island" ? "Cloud Island" : areas[0],
+    area: areas[0],
   };
   undo.value = null;
   go("Dashboard");
@@ -233,23 +347,29 @@ function close() {
 function toggle(k) {
   s.value.flags[k] = !s.value.flags[k];
 }
+const reg = (d) =>
+  d.section === "Pokédex"
+    ? "registered/" + d.cat + "/" + d.num
+    : d.id + "Discovered";
+const track = (d) =>
+  ["Pokédex", "Habitat Dex"].includes(d.section) ? reg(d) : flag(d);
+const registered = (d) => !!s.value.flags[track(d)];
 const flag = (d) => d.id + (labels[d.section]?.at(-1) || "Done"),
-  done = (d) =>
-    !!s.value.flags[d.section === "Pokédex" ? d.id + "Friend" : flag(d)],
+  done = registered,
   fav = (d) => !!s.value.flags["fav" + d.id],
   d = computed(() => db[selected.value]);
 function batch() {
-  const a = results.value.map((x) =>
-    x.section === "Pokédex" ? x.id + "Friend" : flag(x),
-  );
+  const a = [...new Set(results.value.map(track))];
   if (
     !confirm(
       "Mark " +
         a.length +
         " filtered entries as " +
         (page.value === "Pokédex"
-          ? "friends"
-          : labels[page.value].at(-1).toLowerCase()) +
+          ? "registered"
+          : page.value === "Habitat Dex"
+            ? "discovered"
+            : labels[page.value].at(-1).toLowerCase()) +
         "?",
     )
   )
@@ -264,15 +384,13 @@ function revert() {
 const group = computed(() =>
   page.value === "Favorites"
     ? catalog.filter(fav)
-    : page.value === "Mosslax"
-      ? section("Cooking").filter((x) => x.flavor === flav.value)
-      : page.value === "Calculator"
-        ? catalog.filter(
-            (d) =>
-              d.variants?.length &&
-              (tab.value === "Combined" || d.section === tab.value),
-          )
-        : section(page.value),
+    : page.value === "Calculator"
+      ? catalog.filter(
+          (d) =>
+            d.variants?.length &&
+            (tab.value === "Combined" || d.section === tab.value),
+        )
+      : section(page.value),
 );
 const fields = {
   cat: "Category",
@@ -285,11 +403,6 @@ const fields = {
   weather: "Weather",
   areas: "Area",
 };
-const rawFood = computed(() =>
-  section("Items").filter(
-    (x) => x.cat === "Food" && !x.recipe && x.flavor === flav.value,
-  ),
-);
 const options = computed(() =>
   Object.entries(fields)
     .map(([k, name]) => ({
@@ -341,7 +454,7 @@ const results = computed(() =>
     (x) => status.value === "All" || done(x) === (status.value === "Completed"),
   ),
 );
-watch([q, filters, status, flav, tab], () => (limit.value = 60), {
+watch([q, filters, status, tab], () => (limit.value = 60), {
   deep: true,
 });
 const varOf = (x) => x?.variants?.[s.value.variant[x.id] || 0];
@@ -384,7 +497,9 @@ const homes = computed(() =>
     .map((k) => db[k])
     .sort((a, b) => shortage(a) - shortage(b)),
 );
-const friends = computed(() => section("Pokédex").filter(done));
+const friends = computed(() =>
+  section("Pokédex").filter((x) => s.value.flags[x.id + "Friend"]),
+);
 const sortedRooms = computed(() =>
   s.value.houses.filter((h) => h.area === s.value.area),
 );
@@ -426,7 +541,9 @@ const readyList = computed(() =>
 );
 const stats = computed(() =>
   Object.keys(labels).map((k) => {
-    const a = section(k);
+    const a = [
+      ...new globalThis.Map(section(k).map((x) => [track(x), x])).values(),
+    ];
     return {
       k,
       n: a.filter(done).length,
@@ -461,6 +578,7 @@ async function restore(v) {
   const key = profileKey();
   await save(key + "-previous", (await read(key)) || empty());
   ready.value = false;
+  if (!areas.includes(v.area)) v.area = areas[0];
   s.value = v;
   await save(key, v);
   await nextTick();
@@ -472,7 +590,23 @@ async function restore(v) {
 async function importData(e) {
   try {
     let v = JSON.parse(await e.target.files[0].text());
-    if (confirm("Replace this world with the backup?")) await restore(v);
+    if (v.format === "pokopia-checks-1") {
+      const allowed = new Set(catalog.map(track));
+      if (!Array.isArray(v.checks) || !v.checks.every((k) => allowed.has(k)))
+        throw Error();
+      const next = clone(s.value);
+      let count = 0;
+      for (const k of v.checks)
+        if (!next.flags[k]) {
+          next.flags[k] = true;
+          count++;
+        }
+      if (confirm("Add " + count + " checks and keep all existing progress?")) {
+        await restore(next);
+        say(count + " checks added");
+      }
+    } else if (confirm("Replace this profile with the backup?"))
+      await restore(v);
   } catch {
     say("Invalid backup. Profile unchanged.");
   }
@@ -512,15 +646,12 @@ async function runSync(manual = false) {
   syncing.value = true;
   try {
     await pendingSave;
-    for (const w of [
-      world.value,
-      world.value === "Main game" ? "Cloud Island" : "Main game",
-    ]) {
+    for (const w of [world.value]) {
       const key = profileKey(w),
         before = edit;
       const local = (await read(key)) || {
         ...empty(),
-        area: w === "Cloud Island" ? w : areas[0],
+        area: areas[0],
       };
       const last = await read(key + ":synced");
       const next = await sync({
@@ -590,7 +721,9 @@ async function importGuest() {
       "Replace this signed-in world with local guest progress and sync? A backup will be kept.",
     )
   ) {
-    await restore(v);
+    const copy = clone(v);
+    copy.flags = { ...s.value.flags, ...copy.flags };
+    await restore(copy);
     queueSync();
   }
 }
@@ -626,15 +759,6 @@ async function connect(action) {
         <img src="/icon.svg" />Pokopia Guide
       </button>
       <div class="bar">
-        <select
-          :disabled="syncing"
-          aria-label="World"
-          :value="world"
-          @change="load($event.target.value)"
-        >
-          <option>Main game</option>
-          <option>Cloud Island</option>
-        </select>
         <button
           @click="theme = { Auto: 'Dark', Dark: 'Light', Light: 'Auto' }[theme]"
           :title="theme + ' theme'"
@@ -660,7 +784,11 @@ async function connect(action) {
         }"
         @click="k === 'More' ? (more = !more) : go(k)"
       >
-        <component :is="icons[i]" :style="{ color: colors[i] }" />{{ k }}
+        <Sprite v-if="navArt[i]" :d="db[navArt[i]]" :size="34" /><component
+          v-else
+          :is="icons[i]"
+          :style="{ color: colors[i] }"
+        />{{ k }}
       </button>
     </nav>
     <div class="wrap bar submenu" v-if="more">
@@ -672,10 +800,10 @@ async function connect(action) {
   <main class="wrap">
     <div v-if="page === 'Dashboard'" class="hero">
       <div>
-        <small>FIELD JOURNAL &nbsp; / &nbsp; {{ world }}</small>
+        <small>MY FIELD GUIDE</small>
         <h1>My Pokopia</h1>
         <p>
-          {{ friends.length }} friends · {{ stats[1].n }} habitats built ·
+          {{ stats[0].n }} registered · {{ stats[1].n }} habitats discovered ·
           {{ total }} in your plan
         </p>
         <button @click="go('Habitat Dex')">
@@ -754,7 +882,7 @@ async function connect(action) {
           >
             <Sprite :d="x" :size="44" />{{ x.name
             }}<small>{{
-              readyList.length ? "In stock" : left(x) + " potential friends"
+              readyList.length ? "In stock" : left(x) + " unregistered"
             }}</small>
           </button>
         </section>
@@ -764,6 +892,9 @@ async function connect(action) {
       v-else-if="page === 'Maps'"
       :s="s"
       :pins="pins"
+      :db="db"
+      :save="save"
+      :read="read"
       :areas="areas"
       :toggle="toggle"
       :open="open"
@@ -834,7 +965,13 @@ async function connect(action) {
         </p>
         <div class="bar">
           <button @click="exportData">Export backup</button
-          ><input type="file" accept=".json" @change="importData" /><button
+          ><label class="primary import"
+            >Import progress<input
+              hidden
+              type="file"
+              accept=".json"
+              @change="importData" /></label
+          ><button
             @click="
               read(profileKey() + '-previous').then((v) => v && restore(v))
             "
@@ -849,8 +986,8 @@ async function connect(action) {
               {{ account.email }} · <b role="status">{{ syncStatus }}</b>
             </p>
             <p>
-              Both worlds sync automatically when online. Offline edits stay on
-              this device until reconnection. Guest progress is separate.
+              Your progress syncs automatically when online. Offline edits stay
+              on this device until reconnection. Guest progress is separate.
             </p>
             <div class="bar">
               <button
@@ -918,7 +1055,9 @@ async function connect(action) {
         >
         (GPL v3). Additional locations and guide facts from
         <a href="https://www.serebii.net/pokemonpokopia/">Serebii</a>. Design
-        references include Pokopia Companion and PokoTraqr.
+        references include Pokopia Companion and PokoTraqr. Mosslax tiers follow
+        the supplied chart by Zert. Terrain diagrams are estimates based on
+        Pokopia.cv and Pokopia Map.
       </p>
       <p>
         Pokémon and game artwork belong to their respective owners. This is a
@@ -955,50 +1094,33 @@ async function connect(action) {
         </button>
       </div>
     </section>
-    <template v-else>
-      <section v-if="page === 'Mosslax'" class="panel">
-        <div class="line">
-          <Sprite :d="db['p108-1']" :size="92" />
-          <p>
-            Follow Trubbish to the wall in Bleak Beach. Connect power stations
-            and run furnaces and water wheels. Peakychu lights up the area and
-            Raikou’s thunder wakes Mosslax.
-          </p>
-          <button @click="open('h93')">View habitat</button>
+    <div v-else-if="page === 'Mosslax'" class="flavors">
+      <section
+        v-for="[title, color, rows, effects] in boosts"
+        :style="{ '--flavor': color }"
+        class="flavor panel"
+      >
+        <h2>{{ title }}</h2>
+        <div v-for="(row, i) in rows" class="tier">
+          <div class="foods">
+            <button v-for="f in row.split('|').map(food)" @click="open(f.id)">
+              <Sprite :d="f" :size="46" />{{ f.name }}
+              <span v-if="f.tool" class="mini"
+                ><Sprite :d="db[f.tool]" :size="17" /><template
+                  v-for="[k] in f.variants[0].need"
+                  ><Sprite v-if="db[k].icon" :d="db[k]" :size="17" /><small
+                    v-else
+                    >?</small
+                  ></template
+                ></span
+              >
+            </button>
+          </div>
+          <strong>{{ effects[i] }}</strong>
         </div>
-        <label
-          v-for="x in section('Quests')
-            .filter((x) => x.cat === 'Mosslax')
-            .sort(
-              (a, b) =>
-                Number(b.id.includes('pre')) - Number(a.id.includes('pre')),
-            )"
-          ><input type="checkbox" v-model="s.flags[flag(x)]" />{{
-            x.name
-          }}</label
-        >
-        <div class="bar">
-          <button
-            v-for="(v, k) in goals"
-            :class="{ active: flav === k }"
-            @click="flav = k"
-          >
-            {{ k }}
-          </button>
-        </div>
-        <h3>{{ goals[flav] }}</h3>
-        <p>
-          Use matching flavors. Basic ingredients generally give a weaker boost
-          than prepared or special dishes.
-        </p>
-        <h3>Other foods with this flavor</h3>
-        <div class="bar">
-          <button v-for="x in rawFood" @click="open(x.id)">
-            <Sprite :d="x" :size="42" />{{ x.name }}
-          </button>
-        </div>
-        <h3>Prepared dishes</h3>
       </section>
+    </div>
+    <template v-else>
       <div class="bar" v-if="page === 'Calculator'">
         <button
           v-for="k in [
@@ -1142,17 +1264,12 @@ async function connect(action) {
               </div>
               <div class="line bottom">
                 <label
-                  ><input
-                    type="checkbox"
-                    v-model="
-                      s.flags[
-                        x.section === 'Pokédex' ? x.id + 'Friend' : flag(x)
-                      ]
-                    "
-                  />{{
+                  ><input type="checkbox" v-model="s.flags[track(x)]" />{{
                     x.section === "Pokédex"
-                      ? "Friend"
-                      : labels[x.section]?.at(-1)
+                      ? "Registered"
+                      : x.section === "Habitat Dex"
+                        ? "Discovered"
+                        : labels[x.section]?.at(-1)
                   }}</label
                 ><input
                   v-if="x.section === 'Items'"
@@ -1272,7 +1389,9 @@ async function connect(action) {
         </div>
       </div>
       <div class="bar">
-        <label v-for="k in labels[d.section]"
+        <label v-if="d.section === 'Pokédex'"
+          ><input type="checkbox" v-model="s.flags[reg(d)]" />Registered</label
+        ><label v-for="k in labels[d.section]"
           ><input type="checkbox" v-model="s.flags[d.id + k]" />{{ k }}</label
         ><label
           ><input type="checkbox" v-model="s.flags['fav' + d.id]" />

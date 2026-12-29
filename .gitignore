@@ -14,3 +14,4 @@ dist/
 *.file
 *.idx
 public/reference.webp
+public/progress.json
