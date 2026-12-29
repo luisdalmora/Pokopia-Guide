@@ -1,7 +1,7 @@
 import initialChecks from "../data/initial-checks.json";
-import { ref, watch, onMounted, nextTick } from "vue";
+import { watch, onMounted, nextTick } from "vue";
 import { empty, valid } from "../engine/engine.mjs";
-import { cloud, sync, personal, disconnect } from "./cloud";
+
 export function useProfile({
   s,
   ready,
@@ -19,29 +19,29 @@ export function useProfile({
   catalog,
   say,
   clone,
-  syncing,
-  password,
-  email,
 }) {
   async function load(w) {
     ready.value = false;
     world.value = localStorage.world = w;
-    const token = ++loading;
-    await pendingSave.catch(() => {});
+
     let v = await read(profileKey(w));
-    if (token !== loading) return;
+
     if (v && !valid(v, db)) {
       note.value = "Invalid profile. Original preserved. Restore a backup.";
-      page.value = "Backup & sync";
+      page.value = "Backup & offline";
       return;
     }
-    if (!account.value && w === "Main game" && !(await read("initial-checks-v1"))) {
+    if (!(await read("local-collection-v2"))) {
+      const firstImport = !(await read("initial-checks-v1"));
+      const blank = !v || !Object.keys(v.flags).some(k => initialChecks.includes(k));
+      if (firstImport || blank) {
       if (v) await save(w + "-before-initial-checks", v);
       v ??= empty();
       // A previous explicit uncheck must win over the starting collection.
       for (const key of initialChecks) v.flags[key] ??= true;
       await save(w, v);
-      await save("initial-checks-v1", true);
+      }
+      await save("local-collection-v2", true);
     }
     world.value = localStorage.world = w;
     if (v && !areas.includes(v.area)) v.area = areas[0];
@@ -67,27 +67,20 @@ export function useProfile({
     s,
     () => {
       if (!ready.value) return;
-      edit++;
-      pendingSave = save(profileKey(), { ...s.value, stamp: Date.now() });
-      pendingSave
-        .then(() => queueSync())
+      save(profileKey(), { ...s.value, stamp: Date.now() })
         .catch(() => say("Storage failed. Export a backup now."));
     },
     { deep: true, flush: "post" },
   );
   onMounted(async () => {
-    if (cloud) {
-      account.value = await personal();
-      window.addEventListener("online", () => queueSync(100));
-      window.addEventListener("focus", () => runSync(false));
-      setInterval(() => {
-        if (!document.hidden) runSync(false);
-      }, 30000);
-    }
-    await load(world.value).catch(() =>
-      say("Storage unavailable. Allow site storage and reload."),
-    );
-    if (!account.value && location.hash.startsWith("#checks=")) {
+    for (const store of [localStorage,sessionStorage]) store.removeItem("pokopia-personal");
+    if (location.hash.startsWith("#guide=") || location.search.includes("mode=personal"))
+      history.replaceState(null, "", location.pathname);
+    await load("Main game").catch(() => {
+      note.value = "Unable to load saved progress. Open Backup & offline to restore a backup.";
+      page.value = "Backup & offline";
+    });
+    if (location.hash.startsWith("#checks=")) {
       try {
         const encoded = location.hash.slice(8);
         if (!/^[a-zA-Z0-9_-]{1,1600}$/.test(encoded)) throw Error();
@@ -107,8 +100,13 @@ export function useProfile({
         if (!count) say("Already imported.");
       } catch { say("Could not import this link. Use Import progress instead."); }
     }
-    if (account.value) queueSync(50);
+
   });
+  async function restoreChecks() {
+    const next = clone(s.value);
+    for (const key of initialChecks) next.flags[key] = true;
+    await restore(next);
+  }
   function exportData() {
     const a = document.createElement("a");
     a.download = "Pokopia-" + world.value + ".json";
@@ -118,7 +116,6 @@ export function useProfile({
   }
   async function restore(v) {
     if (!valid(v, db)) throw Error("Backup failed validation");
-    edit++;
     const key = profileKey();
     await save(key + "-previous", (await read(key)) || empty());
     ready.value = false;
@@ -128,7 +125,7 @@ export function useProfile({
     await nextTick();
     ready.value = true;
     undo.value = null;
-    queueSync();
+
     say("Profile restored");
   }
   async function importData(e) {
@@ -158,124 +155,6 @@ export function useProfile({
     }
     e.target.value = "";
   }
-  const account = ref(null),
-    syncStatus = ref("Local only");
-  const profileKey = (w = world.value) =>
-    account.value ? "user:" + account.value.id + ":" + w : w;
-  let pendingSave = Promise.resolve(),
-    timeout,
-    edit = 0,
-    loading = 0,
-    paused = false;
-  function queueSync(delay = 1200) {
-    clearTimeout(timeout);
-    if (!cloud || !account.value || !ready.value || paused) return;
-    syncStatus.value = navigator.onLine
-      ? "Changes queued"
-      : "Offline · changes saved here";
-    timeout = setTimeout(() => runSync(false), delay);
-  }
-  async function runSync(manual = false) {
-    if (
-      !cloud ||
-      !account.value ||
-      !ready.value ||
-      syncing.value ||
-      (!manual && paused)
-    )
-      return;
-    if (!navigator.onLine) {
-      syncStatus.value = "Offline · waiting for connection";
-      return;
-    }
-    const owner = account.value.id;
-    syncing.value = true;
-    try {
-      await pendingSave;
-      for (const w of [world.value]) {
-        const key = profileKey(w),
-          before = edit;
-        const local = (await read(key)) || {
-          ...empty(),
-          area: areas[0],
-        };
-        const last = await read(key + ":synced");
-        const next = await sync({
-          world: w,
-          local,
-          owner,
-          db,
-          last,
-          ask(keys) {
-            if (!manual) return;
-            const choice = prompt(
-              "Both devices edited " +
-                keys.slice(0, 4).join(", ") +
-                ". Type local or remote for conflicting fields. Cancel to leave them pending.",
-            );
-            return choice?.trim().toLowerCase();
-          },
-        });
-        if (owner !== account.value?.id || before !== edit) {
-          queueSync();
-          return;
-        }
-        if (JSON.stringify(next) !== JSON.stringify(local)) {
-          await save(key + "-previous", local);
-          if (before !== edit || owner !== account.value?.id) {
-            queueSync();
-            return;
-          }
-          const write = save(key, next);
-          if (w === world.value) {
-            ready.value = false;
-            s.value = clone(next);
-            undo.value = null;
-            await nextTick();
-            ready.value = true;
-          }
-          await write;
-        }
-        await save(key + ":synced", next);
-      }
-      paused = false;
-      syncStatus.value = "Synced · " + new Date().toLocaleTimeString();
-    } catch (e) {
-      paused = /Conflict|validation|Invalid profile/.test(e.message);
-      syncStatus.value = e.message;
-      if (manual) say(e.message);
-    } finally {
-      syncing.value = false;
-    }
-  }
-  async function importGuest() {
-    const v = await read(world.value);
-    if (!v) return say("No guest progress saved for this world.");
-    if (
-      confirm(
-        "Replace this signed-in world with local guest progress and sync? A backup will be kept.",
-      )
-    ) {
-      const copy = clone(v);
-      copy.flags = { ...s.value.flags, ...copy.flags };
-      await restore(copy);
-      queueSync();
-    }
-  }
-  async function connect(action) {
-    if (action === "sync") return runSync(true);
-    if (action === "signOut") disconnect();
-  }
-  return {
-    exportData,
-    restore,
-    importData,
-    account,
-    syncStatus,
-    profileKey,
-    runSync,
-    importGuest,
-    connect,
-    cloud,
-  };
+  const profileKey = () => "Main game";
+  return { exportData, restoreChecks, restore, importData, profileKey };
 }

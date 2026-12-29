@@ -49,7 +49,7 @@ const views = {
   "Field assistant": defineAsyncComponent(
     () => import("./views/Assistant.vue"),
   ),
-  "Backup & sync": defineAsyncComponent(() => import("./views/Backup.vue")),
+  "Backup & offline": defineAsyncComponent(() => import("./views/Backup.vue")),
   Sources: defineAsyncComponent(() => import("./views/Sources.vue")),
 };
 const { db, ensure, pins, areas, read, save } = defineProps([
@@ -103,7 +103,7 @@ const menus = [
     "Calculator",
     "Favorites",
     "Field assistant",
-    "Backup & sync",
+    "Backup & offline",
     "Sources",
   ];
 const colors = [
@@ -157,10 +157,7 @@ const theme = ref(localStorage.theme || "Auto"),
   house = ref(""),
   member = ref(""),
   project = ref(""),
-  tab = ref("Combined"),
-  email = ref(""),
-  password = ref(""),
-  syncing = ref(false);
+  tab = ref("Combined");
 const clone = (x) => JSON.parse(JSON.stringify(x));
 let timer;
 function say(m) {
@@ -198,7 +195,7 @@ async function go(k) {
   if (!views[k]) return;
   more.value = false;
   if (!(await prepare([k]))) return;
-  if (!["Dashboard", "Sources", "Backup & sync"].includes(k)) {
+  if (!["Dashboard", "Sources", "Backup & offline"].includes(k)) {
     lastPage.value = k;
     localStorage.setItem(profileKey() + ":last", k);
   }
@@ -446,15 +443,10 @@ function createTask() {
 
 const {
   exportData,
+  restoreChecks,
   restore,
   importData,
-  account,
-  syncStatus,
   profileKey,
-  runSync,
-  importGuest,
-  connect,
-  cloud,
 } = useProfile({
   s,
   ready,
@@ -472,9 +464,6 @@ const {
   catalog,
   say,
   clone,
-  syncing,
-  password,
-  email,
 });
 const initialized = ref(false);
 watch(ready, (v) => {
@@ -556,9 +545,6 @@ provide("guide", {
   member,
   project,
   tab,
-  email,
-  password,
-  syncing,
   say,
   go,
   open,
@@ -597,15 +583,10 @@ provide("guide", {
   today,
   createTask,
   exportData,
+  restoreChecks,
   restore,
   importData,
-  account,
-  syncStatus,
   profileKey,
-  runSync,
-  importGuest,
-  connect,
-  cloud,
   lastPage,
   recent,
   pendingTasks,
@@ -691,7 +672,7 @@ provide("guide", {
     <footer v-if="page !== 'Maps'">
       Pokopia Guide · Private preview ·
       <button @click="go('Sources')">Data & credits</button
-      ><button @click="go('Backup & sync')">{{ offline }}</button>
+      ><button @click="go('Backup & offline')">{{ offline }}</button>
     </footer>
   </main>
   <EntryDetail />

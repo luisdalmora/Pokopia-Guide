@@ -60,11 +60,23 @@ async function status() {
     complete,
   );
 }
-self.oninstall = (e) => e.waitUntil(fill(core, false));
+self.oninstall = (e) => e.waitUntil((async () => {
+  await fill(core, false);
+  if (self.registration?.active) {
+    const cache = await caches.open(version);
+    const essential = core.filter(f=>f.endsWith(".js")||f.endsWith(".css")||f.endsWith(".html")||f.endsWith(".json"));
+    if ((await Promise.all(essential.map(f=>cache.match(f)))).every(Boolean))
+      await self.skipWaiting();
+  }
+})());
 self.onactivate = (e) =>
   e.waitUntil(
     (async () => {
+      // The original client never listened for controllerchange.
+      const old = (await caches.keys()).some(k=>/^pokopia-[a-f0-9]{14}$/.test(k));
+      const tabs = old ? await self.clients.matchAll({type:"window",includeUncontrolled:true}) : [];
       await self.clients.claim();
+      void Promise.allSettled(tabs.map(tab=>tab.navigate(new URL(tab.url).origin + "/")));
       for (const k of await caches.keys())
         if (k.startsWith("pokopia-") && k !== version) await caches.delete(k);
       await status();

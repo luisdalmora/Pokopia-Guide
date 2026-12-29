@@ -60,46 +60,12 @@ assert(plan(fake, s).cycles.includes("a"));
 console.log(
   "Passed links, sheet bounds, coordinates, clean profile, invalid stock, 3 habitats + 2 buildings, partial stock, intermediates, rounding, cycles, no inventory mutation.",
 );
-import { merge, reconcile } from "./src/sync/merge.mjs";
+
 for (const pin of pins) {
   assert(db[pin.item]);
   if (pin.layer !== -1)
     assert(pin.left >= 0 && pin.left <= 100 && pin.top >= 0 && pin.top <= 100);
 }
-const phone = empty(),
-  desktop = empty();
-phone.flags.b = true;
-desktop.stock.i565 = 3;
-const joined = merge(empty(), phone, desktop);
-assert.deepEqual(joined.conflicts, []);
-assert.equal(joined.out.flags.b, true);
-assert.equal(joined.out.stock.i565, 3);
-phone.stock.i565 = 5;
-let attempts = 0;
-const cfg = {
-  db,
-  local: phone,
-  last: empty(),
-  remote: async () => ({ revision: "a", payload: desktop }),
-  write: async () => ++attempts === 2,
-  ask: () => null,
-};
-await assert.rejects(reconcile(cfg), /Conflict/);
-assert.equal(attempts, 0);
-const mergedProfile = await reconcile({ ...cfg, ask: () => "remote" });
-assert.equal(attempts, 2);
-assert.equal(mergedProfile.stock.i565, 3);
-assert.equal(mergedProfile.flags.b, true);
-await assert.rejects(
-  reconcile({ ...cfg, remote: async () => ({ payload: {} }) }),
-  /Invalid/,
-);
-const orig = empty();
-orig.tasks.push({ id: "1", name: "First" });
-assert.deepEqual(merge(orig, empty(), orig).out.tasks, []);
-console.log(
-  "Passed map links, bounds, two profiles, conflict pause, choice, stale revision retry, invalid payload and deletion.",
-);
 import { readFileSync as read } from "node:fs";
 import vm from "node:vm";
 const worker = read("worker.js", "utf8");

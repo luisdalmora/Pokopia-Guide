@@ -1,6 +1,6 @@
 {
   "name": "pokopia-guide",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Offline-capable field guide and collection tracker",
   "scripts": {
     "typecheck": "vue-tsc --noEmit",
@@ -13,7 +13,6 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "dependencies": {
-    "@supabase/supabase-js": "^2.121.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "fflate": "^0.8.4",
     "lucide-vue-next": "^1.0.0",
