@@ -154,6 +154,7 @@ watch(
 );
 async function load(w) {
   ready.value = false;
+  world.value = localStorage.world = w;
   let v = await read(w);
   if (v && !valid(v, db)) {
     note.value = "Invalid profile. Original preserved. Restore a backup.";
@@ -167,6 +168,7 @@ async function load(w) {
   };
   undo.value = null;
   go("Dashboard");
+  await nextTick();
   ready.value = true;
 }
 watch(
