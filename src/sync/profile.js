@@ -1,6 +1,6 @@
 import { ref, watch, onMounted, nextTick } from "vue";
 import { empty, valid } from "../engine/engine.mjs";
-import { cloud, sync } from "./cloud";
+import { cloud, sync, personal, disconnect } from "./cloud";
 export function useProfile({
   s,
   ready,
@@ -89,12 +89,7 @@ export function useProfile({
   );
   onMounted(async () => {
     if (cloud) {
-      account.value =
-        (await cloud.auth.getSession()).data.session?.user || null;
-      cloud.auth.onAuthStateChange((event, session) => {
-        if (event !== "INITIAL_SESSION")
-          setTimeout(() => switchAccount(session?.user || null), 0);
-      });
+      account.value = await personal();
       window.addEventListener("online", () => queueSync(100));
       window.addEventListener("focus", () => runSync(false));
       setInterval(() => {
@@ -265,19 +260,6 @@ export function useProfile({
       syncing.value = false;
     }
   }
-  async function switchAccount(user) {
-    if (user?.id === account.value?.id) return;
-    clearTimeout(timeout);
-    await pendingSave.catch(() => {});
-    account.value = user || null;
-    paused = false;
-    edit++;
-    syncStatus.value = user ? "Connecting…" : "Local only";
-    await load(world.value).catch(() =>
-      say("Storage unavailable. Allow site storage and reload."),
-    );
-    if (user) queueSync(50);
-  }
   async function importGuest() {
     const v = await read(world.value);
     if (!v) return say("No guest progress saved for this world.");
@@ -294,29 +276,8 @@ export function useProfile({
   }
   async function connect(action) {
     if (action === "sync") return runSync(true);
-    try {
-      syncing.value = true;
-      if (action === "signOut") {
-        const { error } = await cloud.auth.signOut({ scope: "local" });
-        if (error) throw error;
-        await switchAccount(null);
-      } else {
-        const { data, error } = await cloud.auth[action]({
-          email: email.value.trim(),
-          password: password.value,
-        });
-        if (error) throw error;
-        if (data.session) await switchAccount(data.session.user);
-        else say("Check your email to confirm your account, then sign in.");
-      }
-      password.value = "";
-    } catch (e) {
-      say(e.message);
-    } finally {
-      syncing.value = false;
-    }
+    if (action === "signOut") disconnect();
   }
-
   return {
     exportData,
     restore,

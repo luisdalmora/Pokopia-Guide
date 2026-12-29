@@ -44,7 +44,7 @@ import OfflinePanel from "../components/OfflinePanel.vue";
     <div v-if="cloud">
       <template v-if="account">
         <p>
-          {{ account.email }} · <b role="status">{{ syncStatus }}</b>
+          Personal guide · <b role="status">{{ syncStatus }}</b>
         </p>
         <p>
           Your progress syncs automatically when online. Offline edits stay on
@@ -56,36 +56,11 @@ import OfflinePanel from "../components/OfflinePanel.vue";
           ><button :disabled="syncing" @click="importGuest">
             Import guest progress</button
           ><button :disabled="syncing" @click="connect('signOut')">
-            Sign out
+            Disconnect this device
           </button>
         </div></template
       >
-      <form v-else class="bar" @submit.prevent="connect('signInWithPassword')">
-        <input
-          type="email"
-          autocomplete="email"
-          required
-          placeholder="Email"
-          v-model="email"
-        /><input
-          type="password"
-          autocomplete="current-password"
-          required
-          placeholder="Password"
-          v-model="password"
-        />
-        <button :disabled="syncing" class="primary">Sign in</button
-        ><button type="button" :disabled="syncing" @click="connect('signUp')">
-          Create account
-        </button>
-        <p>
-          Sign in on both devices with the same email. Local progress stays
-          separate until you import it.
-        </p>
-      </form>
     </div>
-    <p v-else>
-      Cloud sync is not configured. Transfer a JSON backup between devices.
-    </p>
+    <p v-else>Local only. Open your personal link on this device to sync automatically.</p>
   </section>
 </template>

@@ -1,46 +1,46 @@
 import defaults from "./public.json";
-import { createClient } from "@supabase/supabase-js";
 import { reconcile } from "./merge.mjs";
 const url = import.meta.env.VITE_SUPABASE_URL || defaults.url,
   key = import.meta.env.VITE_SUPABASE_ANON_KEY || defaults.key;
-export const cloud = url && key ? createClient(url, key) : null;
-export async function sync(options: any) {
-  if (!cloud) throw Error("Sync not configured");
-  const client = cloud;
-  const { owner, world } = options;
-  const {
-    data: { user },
-    error,
-  } = await cloud.auth.getUser();
-  if (error || user?.id !== owner) throw Error("Sign in again to sync.");
-  const table = () => client.from("guide_profiles");
+const storageKey = "pokopia-personal";
+const supplied = /^#guide=([0-9a-f]{64})$/.exec(location.hash)?.[1];
+let link = supplied || localStorage.getItem(storageKey);
+
+export const cloud = Boolean(link);
+async function rpc(input: object) {
+  const response = await fetch(url + "/rest/v1/rpc/personal_world", {
+    method: "POST", cache: "no-store", referrerPolicy:"no-referrer",
+    signal: AbortSignal.timeout(30000),
+    headers: {apikey:key, "Content-Type":"application/json"},
+    body:JSON.stringify({link,...input})
+  });
+  if (!response.ok) throw Error(response.status===400 ? "Check your personal link." : "Sync unavailable. Will retry.");
+  return response.json();
+}
+export async function personal() {
+  if (!link) return null;
+  const id = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(link));
+  return {id:Array.from(new Uint8Array(id), n=>n.toString(16).padStart(2,"0")).join("")};
+}
+export function disconnect() {
+  localStorage.removeItem(storageKey);
+  location.reload();
+}
+export async function sync(options:any) {
+  if (!link || options.world!=="Main game") throw Error("Check your personal link.");
   return reconcile({
     ...options,
     async remote() {
-      const { data, error } = await table()
-        .select("revision,payload")
-        .eq("owner", owner)
-        .eq("world", world)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
+      const result = await rpc({});
+      if (!result?.payload) throw Error("Sync paused.");
+      if (supplied && location.hash === "#guide="+supplied) {
+        localStorage.setItem(storageKey,supplied);
+        history.replaceState(null,"",location.pathname + location.search);
+      }
+      return result;
     },
-    async write(previous: string | undefined, payload: unknown) {
-      const revision = crypto.randomUUID();
-      const result = await (
-        previous
-          ? table()
-              .update({ revision, payload })
-              .eq("owner", owner)
-              .eq("world", world)
-              .eq("revision", previous)
-          : table().insert({ owner, world, revision, payload })
-      )
-        .select("revision")
-        .maybeSingle();
-      if (result.error?.code === "23505") return false;
-      if (result.error) throw result.error;
-      return result.data?.revision === revision;
+    async write(previous:string|undefined,payload:unknown) {
+      return Boolean(previous && await rpc({previous,changes:payload}));
     },
   });
 }

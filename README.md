@@ -4,7 +4,8 @@ Private fan guide for Pokémon Pokopia. Vue 3, TypeScript, Vite and IndexedDB. U
 
 ## Profiles
 
-The main profile stores checklists, inventory, projects, houses and personal pins. Export your profile under More → Backup & sync before moving between origins. This deployment uses the Pokopia Guide Supabase project. Create an account and confirm your email, then sign in on both devices. Import an existing JSON backup once on the source device while signed in. For a separate deployment, replace src/sync/public.json with your own project URL and publishable key, apply sync.sql and enable email authentication. Both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY can override the bundled settings at build time. Use only the publishable or anon key. When configured, the main profile synchronizes after changes, reconnect, focus and periodic checks. Different records merge independently. Sync now prompts for conflicting changes. Guest and signed-in progress stay separate in IndexedDB. The browser retains cached profiles after sign-out.
+The main profile stores checklists, inventory, projects, houses and personal pins. Export your profile under More → Backup & sync before moving between origins. Open your private link on each device to sync. Anyone with this link can read and edit the profile. Keep the link private. The public URL alone does not grant access. Disconnecting removes the link from browser storage but retains local backups. Apply personal.sql to install the revision-checked RPC. Provision a new world with a random 32-byte hex link, storing only its SHA-256 digest and a valid initial profile in guide_private.worlds. Never commit personal links or progress.
+
 
 ## Provenance
 
