@@ -1,10 +1,11 @@
 <script setup>
 import { computed, inject, ref, watch, nextTick } from "vue";
 import { Check, Eye, EyeOff, LayoutGrid, ChevronLeft, ChevronRight, Rows3, Star } from "lucide-vue-next";
+import HabitatStatus from "./HabitatStatus.vue";
 import Sprite from "./Sprite.vue";
 import Filters from "./Filters.vue";
 import EntryCard from "./EntryCard.vue";
-const {page,group,filters,results,s,track,done,open,limit,labels,meals,q,status,db} = inject("guide");
+const {page,group,filters,results,s,track,done,complete,open,limit,labels,meals,q,status,db} = inject("guide");
 const reveal=ref(false), cards=ref(false);
 const cats=computed(()=>[...new Set(group.value.map(x=>x.cat).filter(Boolean))].map(name=>({name,art:group.value.find(x=>x.cat===name && x.icon!=null)})));
 const active=computed(()=>filters.value.cat||'All');
@@ -31,6 +32,7 @@ const color=computed(()=>meals[active.value]||({'Habitat Dex':'#dc5666','Pokéde
  <div class="bookHeading">
   <h1>{{page}}</h1>
   <strong>{{totals[0]}} / {{totals[1]}} {{dex ? (page==='Pokédex'?'registered':'discovered') : labels[page].at(-1).toLowerCase()}}</strong>
+  <strong v-if="page==='Habitat Dex'">{{ group.filter(x=>(!filters.cat||filters.cat===x.cat)&&complete(x)).length }} complete</strong>
   <div class="bookActions">
    <button v-if="!cards && (dex || page==='Items')" @click="reveal=!reveal" :aria-pressed="reveal"><EyeOff v-if="reveal"/><Eye v-else/>{{reveal?'Hide missing':'Reveal missing'}}</button>
    <button @click="cards=!cards"><LayoutGrid v-if="cards"/><Rows3 v-else/>{{cards?'Grid':'Cards'}}</button>
@@ -61,9 +63,10 @@ const color=computed(()=>meals[active.value]||({'Habitat Dex':'#dc5666','Pokéde
      <span class="hoverName">{{show(x)?x.name:'???'}}</span>
      <span v-if="page==='Items' && s.stock[x.id]" class="qty">×{{s.stock[x.id]}}</span>
     </button>
-    <label class="checkDot" :title="labels[page] && (page==='Pokédex'?'Registered':page==='Habitat Dex'?'Discovered':labels[page].at(-1))">
+    <label class="checkDot" v-if="!x.friends" :title="labels[page] && (page==='Pokédex'?'Registered':page==='Habitat Dex'?'Discovered':labels[page].at(-1))">
      <input type="checkbox" :aria-label="'Toggle '+x.name" v-model="s.flags[track(x)]"/><Check v-if="done(x)"/>
     </label>
+    <HabitatStatus v-if="x.friends" :x="x" discovery/>
    </article>
   </div>
   <button v-if="results.length>limit" class="wide" @click="limit+=120">Load more · {{results.length-limit}} left</button>

@@ -1,5 +1,6 @@
 <script setup>
 import { Star, Plus } from "lucide-vue-next";
+import HabitatStatus from "./HabitatStatus.vue";
 import Sprite from "../components/Sprite.vue";
 import { inject } from "vue";
 const {
@@ -13,7 +14,7 @@ const {
   open,
   toggle,
   track,
-  done,
+  done,complete,
   fav,
   d,
   left,
@@ -27,7 +28,7 @@ defineProps(["x"]);
 <template>
   <article
     class="panel card"
-    :class="{ finished: done(x) }"
+    :class="{ finished: complete(x) }"
     :key="x.id"
     :style="{
       '--accent': meals[x.cat] || colors[menus.indexOf(x.section)],
@@ -59,7 +60,7 @@ defineProps(["x"]);
           x.env,
           x.flavor,
           ...(x.skills || []),
-          x.friends ? left(x) + ' new friends' : '',
+
           x.move,
         ].filter(Boolean)"
         >{{ tag }}</span
@@ -74,6 +75,7 @@ defineProps(["x"]);
         <Sprite :d="db[k]" :size="30" />×{{ n }}
       </button>
     </div>
+    <HabitatStatus v-if="x.friends" :x="x"/>
     <div class="line bottom">
       <label
         ><input type="checkbox" v-model="s.flags[track(x)]" />{{

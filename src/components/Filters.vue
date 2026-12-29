@@ -10,7 +10,7 @@ const {
   q,
   filters,
   status,
-  done,
+  complete,
   batch,
   options,
   left,
@@ -34,8 +34,9 @@ const {
         v-if="['Cooking', 'Crafting', 'Habitat Dex', 'Housing'].includes(page)"
         ><input type="checkbox" v-model="filters.ready" /> In stock</label
       ><label v-if="page === 'Habitat Dex'"
-        ><input type="checkbox" v-model="filters.left" /> Missing friends</label
+        ><input type="checkbox" v-model="filters.left" /> Missing Pokémon</label
       >
+      <label v-if="page==='Habitat Dex'"><input type="checkbox" v-model="filters.builtMissing"/> Built · missing Pokémon</label>
       <button
         @click="
           filters = {};
@@ -73,10 +74,10 @@ const {
       {{
         k === "All"
           ? base.length
-          : base.filter((x) => done(x) === (k === "Completed")).length
+          : base.filter((x) => complete(x) === (k === "Completed")).length
       }}</button
     ><button v-if="labels[page] && results.length" @click="batch">
-      Mark {{ results.length }}…
+      {{page==="Habitat Dex"?"Discover":"Mark"}} {{ results.length }}…
     </button>
   </div>
 </template>

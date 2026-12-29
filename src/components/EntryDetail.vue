@@ -15,7 +15,7 @@ const {
   go,
   open,
   close,
-  reg,
+  reg,left,done,
   fav,
   d,
   batch,
@@ -78,6 +78,11 @@ const {
           ><input type="checkbox" v-model="s.flags['fav' + d.id]" />
           Favorite</label
         >
+      </div>
+      <div class="habNotice" v-if="d.friends" :class="{waiting:left(d)}">
+        <b>{{d.friends.length-left(d)}} / {{d.friends.length}} Pokémon registered</b>
+        <div v-if="left(d)">Missing · {{d.friends.filter(id=>!done(db[id])).map(id=>db[id].name).join(", ")}}</div>
+        <div v-else>{{done(d)?"Habitat complete":"All Pokémon registered · habitat undiscovered"}}</div>
       </div>
       <p v-if="d.desc || db[d.item]?.desc">{{ d.desc || db[d.item]?.desc }}</p>
       <h3 v-if="d.section==='Items' || points.length">How to get it</h3>
@@ -210,11 +215,12 @@ const {
       >
       <template v-if="d.friends"
         ><h3>Attracted Pokémon</h3>
-        <div class="line" v-for="k in d.friends">
+        <div class="line friendLine" v-for="k in d.friends">
           <button @click="open(k)">
             <Sprite :d="db[k]" />{{ db[k].name }} {{ db[k].form }}</button
           ><label
-            ><input type="checkbox" v-model="s.flags[k + 'Friend']" />
+            ><input type="checkbox" v-model="s.flags[reg(db[k])]" /> Registered</label>
+          <label><input type="checkbox" v-model="s.flags[k + 'Friend']" />
             Friend</label
           >
         </div></template

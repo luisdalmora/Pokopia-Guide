@@ -527,9 +527,6 @@ footer {
   }
 }
 @media (max-width: 850px) {
-  nav button:nth-child(n + 5):not(:last-child) {
-    display: none;
-  }
   .submenu button:nth-child(-n + 6) {
     display: flex;
   }

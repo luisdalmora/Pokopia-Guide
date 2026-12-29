@@ -145,3 +145,13 @@ for(const [key,extra] of Object.entries(JSON.parse(readFileSync("src/data/acquis
   for(const id of Object.values(extra.gather||{}).flat())assert.ok(db[id]);
 }
 console.log("Verified zone bounds, item art, collection order and acquisition links.");
+const habitats = Object.values(db).filter(d=>d.section==="Habitat Dex");
+const registered = (keys,id) => keys.has("registered/"+db[id].cat+"/"+db[id].num);
+const flags = new Set(initial);
+const missing = h => h.friends.filter(k=>!registered(flags,k));
+const waiting = habitats.filter(h=>flags.has(h.id+"Discovered") && missing(h).length);
+assert.deepEqual(waiting.map(h=>h.name),["Heart photo spot"]);
+assert.deepEqual(missing(waiting[0]).map(k=>db[k].name),["Skitty"]);
+flags.add(waiting[0].id+"Built");
+assert.equal(missing(waiting[0]).length,1);
+console.log("Verified discovered habitat with missing Pokémon.");

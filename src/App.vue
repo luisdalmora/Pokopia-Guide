@@ -43,7 +43,6 @@ const views = {
   Cooking: defineAsyncComponent(() => import("./views/Cooking.vue")),
   Items: defineAsyncComponent(() => import("./views/Items.vue")),
   Housing: defineAsyncComponent(() => import("./views/Housing.vue")),
-  "My Paradise": defineAsyncComponent(() => import("./views/MyParadise.vue")),
   Mosslax: defineAsyncComponent(() => import("./views/Mosslax.vue")),
   Calculator: defineAsyncComponent(() => import("./views/CalculatorView.vue")),
   Favorites: defineAsyncComponent(() => import("./views/Favorites.vue")),
@@ -70,7 +69,6 @@ const navArt = [
   "c22",
   "i2340",
   "i99",
-  "h2",
   "p108-1",
   null,
 ];
@@ -83,9 +81,7 @@ const menus = [
     "Cooking",
     "Items",
     "Housing",
-    "My Paradise",
     "Mosslax",
-    "More",
   ],
   icons = [
     LayoutDashboard,
@@ -96,17 +92,14 @@ const menus = [
     CookingPot,
     Backpack,
     House,
-    Trees,
     CookingPot,
-    Ellipsis,
-  ],
-  extra = [
-    "Calculator",
-    "Favorites",
-    "Field assistant",
-    "Backup & offline",
-    "Sources",
   ];
+const accent = computed(()=>({"Pokédex":"#dc5666","Habitat Dex":"#dc5666",Crafting:"#db8f16",Cooking:meals[filters.value.cat]||"#bb637c",Items:"#249e93",Housing:"#8380c9",Maps:"#3289b4",Mosslax:"#70943d"})[page.value]||"#16786f");
+onMounted(()=>watch(page,async()=>{
+  await nextTick();
+  const tab=document.querySelector("nav [aria-current=page]");
+  if(tab)tab.parentElement.scrollLeft=tab.offsetLeft-tab.parentElement.offsetLeft-(tab.parentElement.clientWidth-tab.clientWidth)/2;
+}));
 const colors = [
   "#d35468",
   "#eb6a49",
@@ -116,9 +109,7 @@ const colors = [
   "#ed953d",
   "#9272d2",
   "#e26491",
-  "#409a96",
   "#aa8037",
-  "#657887",
 ];
 const labels = {
   Pokédex: ["Seen", "Friend", "Resident"],
@@ -144,7 +135,6 @@ const theme = ref(localStorage.theme || "Auto"),
   ready = ref(false),
   note = ref(""),
   page = ref("Dashboard"),
-  more = ref(false),
   q = ref(""),
   filters = ref({}),
   status = ref("All"),
@@ -194,14 +184,12 @@ async function prepare(sections) {
 }
 async function go(k) {
   if (!views[k]) return;
-  more.value = false;
   if (!(await prepare([k]))) return;
   if (!["Dashboard", "Sources", "Backup & offline"].includes(k)) {
     lastPage.value = k;
     localStorage.setItem(profileKey() + ":last", k);
   }
   page.value = k;
-  more.value = false;
   filters.value = {};
   q.value = "";
   if (k !== "Maps") focus.value = "";
@@ -289,6 +277,7 @@ const options = computed(() =>
     .filter((x) => x.values.length > 1),
 );
 const left = (d) => d.friends?.filter((k) => !done(db[k])).length || 0;
+const complete = (x) => done(x) && (x.section !== "Habitat Dex" || (x.friends?.length>0 && left(x)===0));
 function shortage(x) {
   return x.variants?.length
     ? Object.values(plan(db, s.value, { [x.id]: 1 }, false).raw).reduce(
@@ -321,6 +310,7 @@ const base = computed(() => {
       options.value.every(({ k }) => !f[k] || [x[k]].flat().includes(f[k])) &&
       (!f.ready || shortage(x) === 0) &&
       (!f.left || left(x)) &&
+      (!f.builtMissing || (s.value.flags[x.id+"Built"] && left(x))) &&
       (!f.favorite || fav(x)),
   );
   if (page.value==="Items" || page.value==="Crafting") {
@@ -332,7 +322,7 @@ const base = computed(() => {
 });
 const results = computed(() =>
   base.value.filter(
-    (x) => status.value === "All" || done(x) === (status.value === "Completed"),
+    (x) => status.value === "All" || complete(x) === (status.value === "Completed"),
   ),
 );
 watch([q, filters, status, tab], () => (limit.value = 60), {
@@ -476,7 +466,7 @@ watch(ready, (v) => {
   if (v) {
     initialized.value = true;
     const k = localStorage.getItem(profileKey() + ":last");
-    lastPage.value = views[k] ? k : "";
+    lastPage.value = menus.includes(k) || k==="Calculator" ? k : "";
     recency.value = (localStorage.getItem(profileKey() + ":stars") || "")
       .split(",")
       .filter(Boolean);
@@ -523,7 +513,6 @@ provide("guide", {
   navArt,
   menus,
   icons,
-  extra,
   colors,
   labels,
   meals,
@@ -536,7 +525,6 @@ provide("guide", {
   note,
   offline,
   page,
-  more,
   q,
   filters,
   status,
@@ -558,7 +546,7 @@ provide("guide", {
   toggle,
   reg,
   track,
-  done,
+  done,complete,
   fav,
   d,
   batch,
@@ -601,7 +589,7 @@ provide("guide", {
 });
 </script>
 <template>
-  <header :class="{ mapping: page === 'Maps' }">
+  <header :style="{'--accent':accent}" :class="{ mapping: page === 'Maps' }">
     <div class="wrap line top">
       <button class="brand" @click="go('Dashboard')">
         <img src="/icon.svg" />Pokopia Guide
@@ -625,44 +613,13 @@ provide("guide", {
         </button>
       </div>
     </div>
-    <nav class="wrap desktop">
-      <button
-        v-for="(k, i) in menus"
-        :class="{
-          active: page === k || (k === 'More' && extra.includes(page)),
-        }"
-        @click="k === 'More' ? (more = !more) : go(k)"
-      >
-        <Sprite v-if="navArt[i]" :d="db[navArt[i]]" :size="34" /><component
-          v-else
-          :is="icons[i]"
-          :style="{ color: colors[i] }"
-        />{{ k }}
+    <nav class="wrap guideTabs" aria-label="Guide">
+      <button v-for="(k,i) in menus" :key="k" :aria-current="page===k?'page':undefined" @click="go(k)">
+        <Sprite v-if="navArt[i]" :d="db[navArt[i]]" :size="44" />
+        <LayoutDashboard v-else/>
+        {{k}}
       </button>
     </nav>
-    <nav class="bottomNav">
-      <button
-        v-for="[dest, title, icon] in [
-          ['Dashboard', 'Home', LayoutDashboard],
-          ['Pokédex', 'Pokédex', CircleDot],
-          ['Maps', 'Maps', Map],
-          ['Crafting', 'Crafting', Hammer],
-          ['More', 'More', Ellipsis],
-        ]"
-        :class="{ active: page === dest }"
-        @click="dest === 'More' ? (more = !more) : go(dest)"
-      >
-        <component :is="icon" />{{ title }}
-      </button>
-    </nav>
-    <div class="wrap bar submenu" v-if="more">
-      <button
-        v-for="k in [menus[2], ...menus.slice(5, 10), ...extra]"
-        @click="go(k)"
-      >
-        {{ k }}
-      </button>
-    </div>
   </header>
   <div v-if="updated" class="update" role="status">
     A new version is available <button @click="activate">Update now</button>
@@ -676,7 +633,7 @@ provide("guide", {
     <div v-if="!initialized && page === 'Dashboard'" role="status" class="loading">Loading progress…</div>
     <component v-else :is="views[page]" :key="page" />
     <footer v-if="page !== 'Maps'">
-      Pokopia Guide · Version 1.0.0 ·
+      Pokopia Guide · Version 1.1.0 ·
       <button @click="go('Sources')">Data & credits</button
       ><button @click="go('Backup & offline')">{{ offline }}</button>
     </footer>

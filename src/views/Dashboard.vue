@@ -1,24 +1,16 @@
 <script setup>
-import { Star, ChevronRight, X } from "lucide-vue-next";
+import { ChevronRight } from "lucide-vue-next";
 import Sprite from "../components/Sprite.vue";
 import { inject } from "vue";
 const {
   db,
   section,
-  s,
-  task,
-  daily,
   go,
   open,
-  d,
   left,
   total,
-  stats,done,
-  today,
-  createTask,
+  stats,done,complete,
   lastPage,
-  recent,
-  pendingTasks,
   progressPct,
 } = inject("guide");
 import ProgressBar from "../components/ProgressBar.vue";
@@ -60,49 +52,13 @@ import ProgressBar from "../components/ProgressBar.vue";
         }}<small>{{ a.n }} / {{ a.max }}</small>
       </div>
       <ProgressBar :a="a" />
+      <small v-if="a.k==='Habitat Dex'">{{a.n}} discovered · {{section(a.k).filter(complete).length}} complete</small>
     </button>
   </div>
-  <section class="discover" v-if="stats.slice(0,2).some(a=>a.max>a.n)">
+  <section class="discover" v-if="stats.slice(0,2).some(a=>section(a.k).some(x=>!complete(x)))">
     <div v-for="a in stats.slice(0,2)" class="panel">
-      <div class="line"><b>{{a.k}} · {{a.max-a.n}} missing</b><button @click="go(a.k)">Open <ChevronRight/></button></div>
-      <div class="bar"><button v-for="row in section(a.k).filter(x=>!done(x)).slice(0,5)" @click="open(row.id)" :title="row.name"><span>?</span>#{{String(row.num).padStart(3,'0')}}</button></div>
+      <div class="line"><b>{{a.k}} · {{a.k==="Habitat Dex"?section(a.k).filter(x=>!complete(x)).length+" pending":(a.max-a.n)+" missing"}}</b><button @click="go(a.k)">Open <ChevronRight/></button></div>
+      <div class="bar"><button v-for="row in section(a.k).filter(x=>!complete(x)).slice(0,5)" @click="open(row.id)" :title="row.name"><span>{{done(row)?"!":"?"}}</span>#{{String(row.num).padStart(3,'0')}}</button></div>
     </div>
   </section>
-  <div class="twocol">
-    <section class="panel">
-      <div class="line">
-        <h2>Today · {{ pendingTasks.length }} left</h2>
-        <small>{{ today() }}</small>
-      </div>
-      <div class="bar">
-        <input
-          placeholder="Add a goal"
-          v-model="task"
-          @keyup.enter="createTask"
-        /><label><input type="checkbox" v-model="daily" /> Daily</label
-        ><button class="primary" @click="createTask">Add</button>
-      </div>
-      <label class="line" v-for="t in s.tasks"
-        ><input
-          type="checkbox"
-          v-model="s.flags[t.id + (t.daily ? today() : '')]" />{{ t.name }}
-        <small>{{ t.area }} {{ t.daily ? "· Daily" : "" }}</small
-        ><button
-          @click.prevent="s.tasks.splice(s.tasks.indexOf(t), 1)"
-          aria-label="Delete"
-        >
-          <X /></button
-      ></label>
-    </section>
-    <section class="panel">
-      <div class="line">
-        <h2>Recent favorites</h2>
-        <button @click="go('Favorites')">View all</button>
-      </div>
-      <p v-if="!recent.length">Star an entry to keep it here.</p>
-      <button v-for="x in recent" class="wide" @click="open(x.id)">
-        <Sprite :d="x" :size="36" />{{ x.name }}
-      </button>
-    </section>
-  </div>
 </template>

@@ -27,3 +27,9 @@ The app reads an index for search and progress. Section details and art tiles lo
 The production URL remains accessible by link. Its noindex directive is a search engine preference. Keep private content out of the production directory. Use prepare.py from the private distribution before publishing. The local edition may contain user progress and game descriptions. Never publish the personal ZIP or local dist.
 
 The source is under src with reusable components, dedicated views, a data loader, material engine, sync and styles. The catalog generator consumes src/data/db.json and the three sprite sheets. Assets in public/content are generated. Do not hand edit them.
+
+## Release 1.1.0
+
+Navigation uses one row of section tabs, scrollable on narrow displays. The calculator remains on the top bar. Backup and source links remain in the footer. Existing local profiles are preserved.
+
+Habitat discovery and construction have independent flags. A complete Habitat Dex entry requires discovery and registration of all linked Pokémon in the Pokédex. The Friend flag is tracked separately. The album shows the missing count and the detail view allows direct registration. The optional offline pack now contains larger lossless WebP tiles. Habitat art is resampled from 128 to 256 pixels and sharpened at build time.

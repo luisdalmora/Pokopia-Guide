@@ -23,6 +23,7 @@ for (const d of Object.values(db)) {
     form,
     recipe,
     variants?.length,
+    ...(d.friends?[d.friends]:[]),
   ]);
   (sections[section] ??= {})[id] = d;
 }
@@ -54,11 +55,31 @@ for (const name of ["item", "pokemon", "habitat"]) {
   const input = "public/" + name + ".webp";
   const { height } = await sharp(input).metadata();
   const pixels = await sharp(input).ensureAlpha().raw().toBuffer();
-  const slice = (left, top, width, h, out) =>
-    sharp(pixels, { raw: { width: 2560, height, channels: 4 } })
+  // Center bottom-aligned artwork without changing its native pixel size.
+  if (name === "pokemon") {
+    const stride=2560*4;
+    for(let y=0;y<height;y+=128) for(let x=0;x<2560;x+=128){
+      let top=128,bottom=-1;
+      for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+        if(pixels[(y+j)*stride+(x+i)*4+3]>10){top=Math.min(top,j);bottom=Math.max(bottom,j)}
+      }
+      const shift=Math.round((127-top-bottom)/2);
+      if(!shift)continue;
+      const temp=Buffer.alloc(128*512);
+      for(let j=0;j<128;j++){
+        const offset=(y+j)*stride+x*4;
+        if(j+shift>=0&&j+shift<128)pixels.copy(temp,(j+shift)*512,offset,offset+512);
+      }
+      for(let j=0;j<128;j++)temp.copy(pixels,(y+j)*stride+x*4,j*512,j*512+512)
+    }
+  }
+  const slice = (left, top, width, h, out) => {
+    const tile=sharp(pixels, { raw: { width: 2560, height, channels: 4 } })
       .extract({ left, top, width, height: h })
-      .webp({ quality: 87 })
-      .toFile(dir + "/" + out + ".webp");
+      ;
+    if(name==="habitat") tile.resize(width*2,h*2,{kernel:"lanczos3"}).sharpen({sigma:1.25,m1:0.65,m2:1.55});
+    return tile.webp({ lossless:true, effort:2 }).toFile(dir + "/" + out + ".webp");
+  };
   for (let row = 0; row < height / 128; row += 3)
     await slice(
       0,

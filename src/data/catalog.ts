@@ -11,6 +11,7 @@ type Row = {
   recipe: string;
   variantCount: number;
   featured: boolean;
+  friends?: string[];
 };
 async function getJSON(path: string) {
   const r = await fetch(path);
@@ -33,6 +34,7 @@ export async function catalog() {
     form,
     recipe,
     variantCount,
+    friends,
   ] of entries) {
     db[id] = {
       id,
@@ -45,6 +47,7 @@ export async function catalog() {
       form,
       recipe,
       variantCount,
+      friends,
       featured: art.includes(img + "-" + icon),
     };
   }

@@ -93,3 +93,59 @@ header{box-shadow:0 3px 14px #43351f08}
 .detail details.how{margin:6px 0}
 .detail>.line:nth-child(2):has(+.bar){flex-wrap:wrap}
 .detail>.line:nth-child(2)>div{flex:1;min-width:min(140px,100%)}
+
+/* The navigation and the album share the same spine color. */
+header{border-bottom:5px solid var(--accent)}
+.guideTabs{display:flex;align-items:end;justify-content:safe center;gap:5px;padding:0 4px;overflow-x:auto;position:relative;scrollbar-width:none}
+.guideTabs::-webkit-scrollbar{display:none}
+nav.guideTabs>button{display:flex;flex:1 0 86px;border-radius:23px 23px 0 0;background:color-mix(in srgb,var(--accent) 11%,var(--paper));color:var(--ink);font-weight:750;gap:0;padding:3px 6px 8px;font-size:.86rem;min-height:70px}
+.guideTabs button>svg{margin:8px;height:28px;width:28px}
+.guideTabs button[aria-current]{background:var(--accent);color:white;text-shadow:0 1px 2px #0005}
+.guideTabs button:not([aria-current]):hover{background:#ffe681;color:#493923;text-shadow:none}
+.guideTabs button:focus-visible{outline-offset:-4px}
+.habStatus{display:grid;gap:6px;justify-items:center;margin:6px 0 0;font-size:.84rem}
+.habCount,.habNotice{background:var(--soft);color:var(--ink);padding:7px 12px;border-radius:16px}
+.habCount{font-size:inherit;min-height:32px;gap:5px}
+.habCount svg{width:16px;height:16px;flex:none}
+.habChecks{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.habChecks label{font-size:inherit;gap:5px;min-height:28px}
+.habChecks input[type=checkbox]{margin:0;width:17px;height:17px}
+.finishedHab{background:#d8f3df;color:#17603f}
+.habNotice{margin:12px 0;line-height:1.6}
+.habCount.waiting,.habNotice.waiting{background:#ffebbd;color:#804207}
+.friendLine{flex-wrap:wrap}
+.friendLine button{margin-right:auto}
+.friendLine label{gap:4px}
+.scenes .cell:has(.waiting) .object{background:#ffe4a94d;border:2px solid #e7aa44}
+.cell .number{bottom:0}
+.creatures .cell .object .sprite{font-size:82cqw!important;margin-bottom:8%}
+.scenes .cell .object .sprite{font-size:min(82cqw,232px)!important}
+@media(max-width:1060px){
+ .habStatus{font-size:.76rem}
+ .habCount{padding:6px}
+ .habChecks{gap:6px}
+}
+@media(max-width:850px){
+ body{padding-bottom:0}
+ .mapPage:not(.edge):not(:fullscreen){bottom:0}
+ nav.guideTabs>button{flex:1 0 80px;font-size:.74rem;border-radius:17px 17px 0 0;min-height:58px;padding:0 5px 4px}
+ .guideTabs{gap:3px;width:100%;padding:0 7px}
+ .guideTabs .sprite{font-size:36px!important}
+ .guideTabs button>svg{margin:6px;width:24px;height:24px}
+ .tiles.scenes{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:610px){
+ .tiles.scenes{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 9px}
+ .habStatus{font-size:.72rem;gap:3px}
+ .habChecks label{gap:3px}
+ .habChecks input[type=checkbox]{width:15px;height:15px}
+ .habCount{border-radius:11px;font-size:.71rem;line-height:1.25}
+ .habCount svg{display:none}
+ .bookHeading strong{padding:5px 8px;font-size:.78rem}
+ .bookHeading{gap:6px}
+ .bookHeading h1{font-size:1.42rem}
+}
+.guideTabs>button[aria-current]{background:color-mix(in srgb,var(--accent) 84%,#411c25)}
+.guideTabs{scroll-padding-inline:10px}
+.guideTabs button[aria-current] .sprite{transform:translateY(-1px)}
+@media(max-width:850px){nav.guideTabs>button{scroll-snap-align:center}.guideTabs{scroll-snap-type:x proximity}}
