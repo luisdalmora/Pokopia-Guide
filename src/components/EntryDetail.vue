@@ -80,7 +80,8 @@ const {
         >
       </div>
       <p v-if="d.desc || db[d.item]?.desc">{{ d.desc || db[d.item]?.desc }}</p>
-      <p v-if="d.source">Source · {{ d.source }}</p>
+      <h3 v-if="d.section==='Items' || points.length">How to get it</h3>
+      <p v-if="d.source || db[d.recipe]?.source">{{ d.source || db[d.recipe]?.source }}</p>
       <div v-if="d.section === 'Items'" class="bar">
         In stock
         <input
@@ -88,21 +89,25 @@ const {
           min="0"
           :value="s.stock[d.id] || 0"
           @change="s.stock[d.id] = quantity($event.target.value)"
-        /><button v-if="d.recipe" @click="open(d.recipe)">View recipe</button
-        ><button
+        /><button v-if="d.recipe" @click="open(d.recipe)">View recipe</button></div><div class="bar" v-if="points.length"><button
           v-for="t in points"
           @click="
             go('Maps');
             s.area = t.area;
-            focus = d.name;
+            focus = t.id;
           "
         >
-          Map · {{ t.area }}
+          <Map/>{{ t.area }} · {{t.cat}} · {{t.x}}, {{t.y}}, {{t.z}}
         </button>
       </div>
-      <p v-if="d.section === 'Items' && !points.length && !d.source && !d.desc">
-        Origin not confirmed.
+      <p v-if="d.section === 'Items' && !points.length && !d.source && !d.recipe && !d.areas?.length && !d.printable && !d.gather">
+        No confirmed acquisition method in the catalog.
       </p>
+      <p v-if="d.printable" class="how"><b>3D printer · Pokémon Center</b>Use a photo taken in object mode.</p>
+      <details v-for="(items,action) in d.gather" class="how">
+        <summary>{{action}} · {{items.length}} possible sources</summary>
+        <button v-for="id in items" @click="open(id)"><Sprite :d="db[id]" :size="30"/>{{db[id].name}}</button>
+      </details>
       <div v-if="d.homes">
         <p>{{ d.times.join(" · ") }}<br />{{ d.weather.join(" · ") }}</p>
         <p>Preferences · {{ d.likes.join(", ") }}</p>
@@ -180,7 +185,7 @@ const {
               <Sprite :d="db[s.choice[d.id + '|' + k] || k]" :size="40" />{{
                 db[s.choice[d.id + "|" + k] || k].name
               }}</button
-            ><b>{{ s.stock[s.choice[d.id + "|" + k] || k] || 0 }} / {{ n }}</b>
+            ><b>{{ s.stock[s.choice[d.id + "|" + k] || k] || 0 }} / {{ n }} <small v-if="n>(s.stock[s.choice[d.id+'|'+k]||k]||0)"> · {{n-(s.stock[s.choice[d.id+'|'+k]||k]||0)}} short</small></b>
           </div>
           <select
             v-if="db[k].choices || k === 'i0'"

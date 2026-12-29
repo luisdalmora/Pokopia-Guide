@@ -1,4 +1,5 @@
 <script setup>
+defineProps(["compact"]);
 import { Search } from "lucide-vue-next";
 
 import { inject } from "vue";
@@ -25,7 +26,7 @@ const {
         type="search"
         placeholder="Search by name or number"
         v-model="q"
-      /><select v-for="o in options.slice(0, 2)" v-model="filters[o.k]">
+      /><select v-for="o in options.slice(0, 2).filter(v=>!compact || v.k!=='cat')" v-model="filters[o.k]">
         <option :value="undefined">{{ o.name }}</option>
         <option v-for="v in o.values">{{ v }}</option>
       </select>
@@ -58,7 +59,7 @@ const {
       </div>
     </details>
   </div>
-  <small v-if="page === 'Pokédex'"
+  <small v-if="!compact && page === 'Pokédex'"
     >Counts below include individual forms. Registration is shared by Pokédex
     number.</small
   >

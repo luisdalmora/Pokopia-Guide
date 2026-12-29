@@ -19,10 +19,12 @@ const {
   restoreProject,
 } = inject("guide");
 import EntryCard from "./EntryCard.vue";
+import Album from "./Album.vue";
 import Filters from "./Filters.vue";
 </script>
 <template>
-  <slot /><Filters />
+  <Album v-if="!['Calculator','Favorites'].includes(page)"><slot /></Album>
+  <template v-else><slot /><Filters />
   <div :class="{ split: page === 'Calculator' }">
     <div>
       <div
@@ -82,4 +84,5 @@ import Filters from "./Filters.vue";
       </button>
     </aside>
   </div>
+  </template>
 </template>

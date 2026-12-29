@@ -14,7 +14,7 @@ import Atlas from "../components/Atlas.vue";
       :areas="areas"
       :toggle="toggle"
       :open="open"
-      :focus="focus"
+      :focus="focus" :key="focus"
     />
   </div>
 </template>

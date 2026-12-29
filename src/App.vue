@@ -1,4 +1,5 @@
 <script setup>
+import books from "./data/order.json";
 import { ref, computed, watch, nextTick, onMounted } from "vue";
 import {
   LayoutDashboard,
@@ -296,6 +297,7 @@ function shortage(x) {
       )
     : Infinity;
 }
+const bookOrder = new globalThis.Map(books.flat().map((id,i)=>[id,i]));
 const base = computed(() => {
   let term = q.value.toLowerCase().trim(),
     f = filters.value;
@@ -321,6 +323,10 @@ const base = computed(() => {
       (!f.left || left(x)) &&
       (!f.favorite || fav(x)),
   );
+  if (page.value==="Items" || page.value==="Crafting") {
+    const rank=x=>bookOrder.get(x.item || x.id) ?? 99999;
+    a.sort((x,y)=>rank(x)-rank(y));
+  }
   if (f.left) a.sort((x, y) => left(y) - left(x));
   return a;
 });
@@ -366,7 +372,7 @@ const links = computed(() =>
     x.variants?.some((v) => v.need.some(([k]) => k === selected.value)),
   ),
 );
-const points = computed(() => pins.filter((t) => t.item === selected.value));
+const points = computed(() => pins.filter((t) => t.item === (d.value?.item || selected.value)));
 const homes = computed(() =>
   (d.value?.homes || [])
     .map((k) => db[k])
@@ -663,14 +669,14 @@ provide("guide", {
   </div>
   <main class="wrap" :class="{ mapMain: page === 'Maps' }">
     <div v-if="loadingPage" class="loading" role="status">Loading…</div>
-    <div v-if="!['Dashboard', 'Maps'].includes(page)" class="line">
+    <div v-if="(!labels[page] && !['Dashboard', 'Maps'].includes(page)) || undo" class="line">
       <h1>{{ page }}</h1>
       <button v-if="undo" @click="revert">Undo batch</button>
     </div>
     <div v-if="!initialized && page === 'Dashboard'" role="status" class="loading">Loading progress…</div>
     <component v-else :is="views[page]" :key="page" />
     <footer v-if="page !== 'Maps'">
-      Pokopia Guide · Private preview ·
+      Pokopia Guide · Version 1.0.0 ·
       <button @click="go('Sources')">Data & credits</button
       ><button @click="go('Backup & offline')">{{ offline }}</button>
     </footer>

@@ -1,6 +1,6 @@
 {
   "name": "pokopia-guide",
-  "version": "0.4.1",
+  "version": "1.0.0",
   "description": "Offline-capable field guide and collection tracker",
   "scripts": {
     "typecheck": "vue-tsc --noEmit",

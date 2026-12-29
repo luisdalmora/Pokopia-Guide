@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 const { db, areas, pins } = JSON.parse(readFileSync("src/data/db.json"));
+for (const [id, details] of Object.entries(JSON.parse(readFileSync("src/data/acquisition.json")))) Object.assign(db[id],details);
 const dir = "public/content";
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });

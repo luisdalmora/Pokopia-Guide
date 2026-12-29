@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import {
   Plus,
   Minus,
@@ -12,6 +12,7 @@ import {
   Leaf,
   Heart,
 } from "lucide-vue-next";
+import zones from "../data/zones.json";
 import Sprite from "./Sprite.vue";
 const p = defineProps([
   "db",
@@ -24,7 +25,7 @@ const p = defineProps([
   "open",
   "focus",
 ]);
-const showList = ref(false),
+const showList = ref(innerWidth>1060),
   showFilters = ref(false);
 const mapKey = computed(() => "terrain:" + layer.value);
 const personal = ref(""),
@@ -68,7 +69,8 @@ async function setTerrain(e) {
 }
 function locate(t) {
   sel.value = t;
-  zoom(2.5);
+  if(innerWidth<=1060)showList.value=false;
+  zoom(Math.max(2.5,scale.value));
   const v = box.value.querySelector(".view");
   dx.value = (0.5 - t.left / 100) * v.clientWidth * scale.value;
   dy.value = (0.5 - t.top / 100) * v.clientHeight * scale.value;
@@ -79,7 +81,7 @@ const box = ref(),
   scale = ref(1),
   dx = ref(0),
   dy = ref(0),
-  q = ref(p.focus || ""),
+  q = ref(p.pins.find(t=>t.id===p.focus)?.name || p.focus || ""),
   cat = ref(""),
   pending = ref(false),
   placing = ref(false),
@@ -87,9 +89,11 @@ const box = ref(),
   label = ref(""),
   kind = ref("Resource");
 const region = computed(() => p.areas.indexOf(p.s.area));
-const floor = ref("Surface");
+const zone=computed(()=>zones[region.value]);
+const floor = ref("Game zones");
+const ratio=computed(()=>layer.value>=10 ? zone.value.w/zone.value.h : [481/477,533/548,469/533,686/689,1,1,1,471/532,1][layer.value] || 1);
 const layer = computed(() =>
-  floor.value === "Coordinates"
+  floor.value === "Game zones" ? 10+region.value : floor.value === "Coordinates"
     ? -1
     : floor.value === "Underground"
       ? region.value === 2
@@ -101,24 +105,13 @@ const floors = computed(() =>
   region.value === 6
     ? ["Coordinates"]
     : [
-        "Surface",
+        "Game zones", "Surface",
         ...([2, 5].includes(region.value) ? ["Underground"] : []),
         "Coordinates",
       ],
 );
 function autoFloor() {
-  const pin = p.pins.find(
-    (t) =>
-      t.area === p.s.area &&
-      q.value &&
-      t.name.toLowerCase().includes(q.value.toLowerCase()),
-  );
-  floor.value =
-    region.value === 6 || pin?.layer === -1
-      ? "Coordinates"
-      : pin?.layer >= 7
-        ? "Underground"
-        : "Surface";
+  floor.value = zone.value ? "Game zones" : "Coordinates";
 }
 autoFloor();
 watch(mapKey, loadTerrain, { immediate: true });
@@ -126,6 +119,7 @@ watch(floor, () => {
   reset();
   sel.value = null;
   placing.value = false;
+  nextTick(frameFinds);
 });
 let pts = new Map(),
   dist = 0;
@@ -136,12 +130,37 @@ function full() {
     el.requestFullscreen().catch(() => el.classList.toggle("edge"));
   else el.classList.toggle("edge");
 }
+function frameFinds(){
+ if(layer.value<10 || !width.value || !height.value || placing.value || sel.value)return;
+ const visible=points.value;
+ if(!visible.length)return;
+ const bounds=k=>[Math.min(...visible.map(t=>t[k])),Math.max(...visible.map(t=>t[k]))];
+ const [l,r]=bounds("left"),[a,b]=bounds("top");
+ const view=box.value;
+ const factor=Math.min(2.8,(view.clientWidth-85)/width.value*100/(r-l||1),(view.clientHeight-150)/height.value*100/(b-a||1));
+ if(factor<=1)return;
+ zoom(factor);
+ dx.value=(.5-(l+r)/200)*width.value*scale.value;
+ dy.value=(.5-(a+b)/200)*height.value*scale.value-16;
+ clamp();
+}
 function reset() {
   dx.value = dy.value = 0;
   scale.value = 1;
 }
-function zoom(n) {
+const width=ref(0),height=ref(0);
+function clamp(){
+ const bound=(v,l)=>Math.max(-l*scale.value/2, Math.min(l*scale.value/2,v));
+ dx.value=bound(dx.value,width.value);dy.value=bound(dy.value,height.value)
+}
+function zoom(n,e=null) {
+  const old=scale.value;
+  const rect=e?.currentTarget.getBoundingClientRect();
+  const x=e?e.clientX-rect.left-rect.width/2:0,y=e?e.clientY-rect.top-rect.height/2:0;
   scale.value = Math.min(8, Math.max(1, n));
+  dx.value=x+(dx.value-x)*scale.value/old;
+  dy.value=y+(dy.value-y)*scale.value/old;
+  clamp();
   if (scale.value === 1) reset();
 }
 function move(e) {
@@ -153,9 +172,9 @@ function move(e) {
       r = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     if (dist) zoom((scale.value * r) / dist);
     dist = r;
-  } else if (!placing.value) {
+  } else if (!placing.value && scale.value>1) {
     dx.value += e.clientX - old.clientX;
-    dy.value += e.clientY - old.clientY;
+    dy.value += e.clientY - old.clientY;clamp();
   }
 }
 function down(e) {
@@ -167,7 +186,7 @@ function up(e) {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
   dist = 0;
-  if (placing.value && label.value.trim()) {
+  if (e.isPrimary && placing.value && label.value.trim()) {
     let r = e.currentTarget.querySelector(".plane").getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 100,
       y = ((e.clientY - r.top) / r.height) * 100;
@@ -194,9 +213,9 @@ watch(
   () => {
     reset();
     sel.value = null;
-    q.value = "";
-    cat.value = "";
-    autoFloor();
+    q.value = "";showList.value=desktop.matches;
+    cat.value = "";placing.value=false;
+    autoFloor();nextTick(frameFinds);
   },
 );
 const points = computed(() => {
@@ -210,7 +229,7 @@ const points = computed(() => {
   const x = norm("x"),
     z = norm("z");
   return (
-    layer.value === -1
+    layer.value >= 10 ? a.map(t=>({...t,left:100*(t.x/16-zone.value.x)/zone.value.w,top:100*(t.z/16-zone.value.y)/zone.value.h})) : layer.value === -1
       ? a.map((t) => ({ ...t, left: x(t), top: z(t) }))
       : a.filter((t) => t.layer === layer.value)
   ).concat(
@@ -227,6 +246,44 @@ const list = computed(() =>
       t.name.toLowerCase().includes(q.value.toLowerCase()),
   ),
 );
+let observer;
+const desktop=matchMedia("(min-width:1061px)");
+function adjustList(){showList.value=desktop.matches}
+onMounted(async()=>{
+ desktop.addEventListener("change",adjustList);
+ const v=box.value.querySelector(".view"), header=document.querySelector("header");
+ observer=new ResizeObserver(()=>{
+  box.value.closest(".mapPage").style.setProperty("--head",header.offsetHeight+"px");
+  const first=!width.value;
+  dx.value*=v.clientWidth/(width.value||1);dy.value*=v.clientHeight/(height.value||1);
+  width.value=v.clientWidth;height.value=v.clientHeight;
+  if(first)frameFinds();
+ });
+ observer.observe(v);observer.observe(header);
+ await nextTick();
+ const t=points.value.find(x=>x.id===p.focus);
+ if(t){width.value=v.clientWidth;height.value=v.clientHeight;locate(t)}
+});
+onUnmounted(()=>{observer?.disconnect();desktop.removeEventListener("change",adjustList)});
+const groups=computed(()=>{
+ const a=[];
+ for(const t of [...list.value].sort((l,r)=>Number(r.id===sel.value?.id)-Number(l.id===sel.value?.id))){
+ const near=a.find(u=>Math.hypot((u.left-t.left)*width.value,(u.top-t.top)*height.value)*scale.value<3800);
+ if(near)near.members.push(t);else a.push({...t,members:[t]});
+ }
+ return a;
+});
+const nearby=computed(()=>groups.value.find(u=>u.id===sel.value?.id)?.members||[]);
+watch(list,l=>{if(sel.value&&!l.some(t=>t.id===sel.value.id))sel.value=null});
+function choose(t){
+ if(t.members.length>1){zoom(scale.value*2); locate(t.members[0])}
+ else sel.value=t.members[0];
+}
+async function detail(){
+ if(document.fullscreenElement)await document.exitFullscreen();
+ box.value.closest(".mapPage").classList.remove("edge");
+ if(sel.value.item)p.open(sel.value.item)
+}
 const marks = {
   Item: Package,
   Recipe: ScrollText,
@@ -268,7 +325,7 @@ const marks = {
     ><button
       @click="
         placing = !placing;
-        showFilters = false;
+        showFilters = false;sel=null;
       "
     >
       {{ placing ? "Cancel" : "+ Custom pin" }}
@@ -283,8 +340,8 @@ const marks = {
     </select>
     Name your pin, then tap the map.
   </div>
-  <div class="split atlas">
-    <div class="board panel" ref="box">
+  <div class="split atlas" :class="{withList:showList}">
+    <div class="board panel" :style="{'--ratio':ratio}" ref="box">
       <div class="bar">
         <button aria-label="Zoom in" @click="zoom(scale * 1.4)"><Plus /></button
         ><button aria-label="Zoom out" @click="zoom(scale / 1.4)">
@@ -292,17 +349,11 @@ const marks = {
         ><button aria-label="Reset" @click="reset"><LocateFixed /></button
         ><button aria-label="Full screen" @click="full()">
           <Maximize /></button
-        >{{ list.length }} points
+        >{{ list.length }} {{list.length===1?"point":"points"}}
       </div>
       <div
         class="view"
-        :style="{
-          aspectRatio:
-            [481 / 477, 533 / 548, 469 / 533, 686 / 689, 1, 1, 1, 471 / 532, 1][
-              layer
-            ] || 1,
-        }"
-        @wheel.prevent="zoom(scale * ($event.deltaY < 0 ? 1.2 : 0.83))"
+        @wheel.prevent="zoom(scale * ($event.deltaY < 0 ? 1.2 : 0.83),$event)"
         @pointerdown="down"
         @pointermove="move"
         @pointerup="up"
@@ -317,7 +368,7 @@ const marks = {
             backgroundImage:
               layer >= 0 && personal
                 ? 'url(' + personal + ')'
-                : layer >= 0
+                : layer>=10 ? 'url(/zone'+region+'.svg)' : layer >= 0
                   ? 'url(/map' + layer + '.svg)'
                   : undefined,
             backgroundSize: layer >= 0 ? '100% 100%' : undefined,
@@ -326,22 +377,23 @@ const marks = {
           }"
         >
           <button
-            v-for="t in list"
+            v-for="t in groups"
             :key="t.id"
             class="pin"
             :aria-label="t.name"
-            :title="t.name"
+            :title="t.members.map(x=>x.name).join(' · ')"
             :class="[
               t.color,
-              { done: s.flags[t.id], chosen: t.id === sel?.id },
+              { done: t.members.every(m=>s.flags[m.id]), chosen: t.id === sel?.id },
             ]"
             :style="{
               left: t.left + '%',
               top: t.top + '%',
               transform: 'translate(-50%,-50%) scale(' + 1 / scale + ')',
             }"
-            @click="sel = t"
+            @click="choose(t)"
           >
+            <b v-if="t.members.length>1" class="cluster">{{t.members.length}}</b>
             <Sprite v-if="t.item" :d="db[t.item]" :size="25" /><component
               v-else
               :is="marks[t.cat]"
@@ -349,13 +401,16 @@ const marks = {
           </button>
         </div>
       </div>
-      <div v-if="sel" class="bar">
+      <small class="scaleNote" v-if="layer>=10 && !personal">Game zones · estimated 16 blocks per cell</small>
+      <div v-if="sel" class="bar selection">
+        <button aria-label="Close point" @click="sel=null">×</button>
+        <select v-if="nearby.length>1" aria-label="Nearby finds" :value="sel.id" @change="locate(nearby.find(t=>t.id===$event.target.value))"><option v-for="m in nearby" :value="m.id">{{m.name}} · {{m.x}}, {{m.y}}, {{m.z}}</option></select>
         <button @click="toggle(sel.id)">
           {{ s.flags[sel.id] ? "✓ Found" : "Mark found" }}</button
-        ><button @click="sel.item && open(sel.item)">
+        ><button @click="detail()">
           {{ sel.name }} {{ sel.count ? "× " + sel.count : "" }}</button
         ><small>{{
-          sel.own ? "Personal pin" : [sel.x, sel.y, sel.z].join(", ")
+          sel.own ? "Personal pin" : "X "+sel.x+" · Y "+sel.y+" · Z "+sel.z
         }}</small
         ><button
           v-if="sel.own"
@@ -378,11 +433,11 @@ const marks = {
       </div>
       <details class="maptools" v-if="layer >= 0">
         <summary>
-          {{ personal ? "Your screenshot" : "Terrain estimate" }} · Map options
+          {{ personal ? "Your screenshot" : layer>=10?"Zone boundaries":"Terrain estimate" }} · Map options
         </summary>
         <p>
-          Positions are approximate. Coordinates includes every floor and older
-          pins.<span v-if="region === 1"> Two finds only appear there.</span>
+          Zone colors show regions, not terrain. X and Z determine placement. Y is height. Coordinates includes every floor and older
+          pins.<span v-if="region === 1"> Two finds are absent from Surface.</span>
         </p>
         <p>Use a screenshot cropped to the map edges on this device.</p>
         <label class="import primary"
@@ -405,12 +460,12 @@ const marks = {
         <img :src="referenceUrl" style="width: 100%" />
       </details>
       <div class="scroll">
-        <div class="line" v-for="t in list">
+        <p v-if="!list.length">No matching finds.</p><div class="line" v-for="t in list" :key="t.id">
           <input
             type="checkbox"
             :checked="s.flags[t.id]"
             @change="toggle(t.id)"
-          /><button @click="locate(t)">
+          /><button @click="locate(t)" :class="{active:sel?.id===t.id}">
             <Sprite v-if="t.item" :d="db[t.item]" :size="34" />{{ t.name
             }}<small v-if="t.count > 1">×{{ t.count }}</small>
           </button>

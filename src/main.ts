@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import "./styles/theme.css";
 import "./styles/mobile.css";
+import "./styles/album.css";
 import { catalog } from "./data/catalog";
 import { storage } from "./sync/storage";
 import { connectWorker } from "./sync/offline";

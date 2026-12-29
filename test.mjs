@@ -128,3 +128,20 @@ assert.equal(initial.length,1861);
 for(const [type,count] of Object.entries({pokemon:384,habitats:274,items:1203}))
   assert.equal(initial.filter(k=>keysBySection.get(k)===type).length,count);
 console.log("Verified starter collection and identifiers.");
+const zones = JSON.parse(readFileSync("src/data/zones.json"));
+const {areas} = JSON.parse(readFileSync("src/data/db.json"));
+assert.equal(pins.length,194);
+for(const pin of pins){
+  const i=areas.indexOf(pin.area),{x,y,w,h}=zones[i];
+  assert.ok(pin.x/16>=x && pin.x/16<x+w && pin.z/16>=y && pin.z/16<y+h);
+  assert.ok(db[pin.item].icon!=null);
+  assert.ok(readFileSync("public/zone"+i+".svg","utf8").includes('viewBox="0 0 '+w+' '+h+'"'));
+}
+const book=JSON.parse(readFileSync("src/data/order.json")).flat().map(id=>db[id]);
+assert.equal(book.filter(t=>t.cat==="Accessories")[4].name,"Helmet with headlamp");
+assert.equal(book.filter(t=>t.cat==="Blocks")[0].name,"Wooden wall");
+for(const [key,extra] of Object.entries(JSON.parse(readFileSync("src/data/acquisition.json")))){
+  assert.ok(db[key]);
+  for(const id of Object.values(extra.gather||{}).flat())assert.ok(db[id]);
+}
+console.log("Verified zone bounds, item art, collection order and acquisition links.");

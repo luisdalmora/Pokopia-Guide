@@ -7,13 +7,7 @@ import Collection from "../components/Collection.vue";
   <Collection>
     <div class="bar" v-if="page === 'Cooking'">
       <button @click="go('Mosslax')">Mosslax guide</button
-      ><button
-        v-for="(color, k) in meals"
-        :style="{ borderBottom: '4px solid ' + color }"
-        @click="filters.cat = filters.cat === k ? '' : k"
       >
-        {{ k }}
-      </button>
     </div>
   </Collection>
 </template>

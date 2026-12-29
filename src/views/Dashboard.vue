@@ -13,7 +13,7 @@ const {
   d,
   left,
   total,
-  stats,
+  stats,done,
   today,
   createTask,
   lastPage,
@@ -62,6 +62,12 @@ import ProgressBar from "../components/ProgressBar.vue";
       <ProgressBar :a="a" />
     </button>
   </div>
+  <section class="discover" v-if="stats.slice(0,2).some(a=>a.max>a.n)">
+    <div v-for="a in stats.slice(0,2)" class="panel">
+      <div class="line"><b>{{a.k}} · {{a.max-a.n}} missing</b><button @click="go(a.k)">Open <ChevronRight/></button></div>
+      <div class="bar"><button v-for="row in section(a.k).filter(x=>!done(x)).slice(0,5)" @click="open(row.id)" :title="row.name"><span>?</span>#{{String(row.num).padStart(3,'0')}}</button></div>
+    </div>
+  </section>
   <div class="twocol">
     <section class="panel">
       <div class="line">

@@ -14,7 +14,7 @@ const { section, catalog, match } = inject("guide");
     </p>
     <p>
       Local editions match English item text by name from tables 4906 and 4915.
-      Catalog, coordinates and sprite sheets adapted from
+      Catalog, acquisition methods, collection order, coordinates and sprite sheets adapted from
       <a href="https://github.com/Xzonn/PokemonPokopiaDatabase"
         >Xzonn / PokemonPokopiaDatabase</a
       >
@@ -22,7 +22,10 @@ const { section, catalog, match } = inject("guide");
       <a href="https://www.serebii.net/pokemonpokopia/">Serebii</a>. Design
       references include Pokopia Companion and PokoTraqr. Mosslax tiers follow
       the supplied chart by Zert. Terrain diagrams are estimates based on
-      Pokopia.cv and Pokopia Map.
+      Pokopia.cv and Pokopia Map. Game zones are projections of six region
+      grids from LD_C0_R.BIN. One cell is estimated at 16 blocks. Colors
+      distinguish zone IDs. They do not represent elevation or exact terrain.
+      The catalog covers 194 finds, not every item spawn.
     </p>
     <p>
       Pokémon and game artwork belong to their respective owners. This is a

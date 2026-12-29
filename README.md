@@ -13,7 +13,12 @@ Catalog, sprite sheets and field positions adapted from [Xzonn / PokemonPokopiaD
 
 This is a development edition. Counts include forms and separate item IDs. No equivalence with a particular installed version or entitlement to DLC is asserted. Eight approximate terrain diagrams use community cartography from [Pokopia.cv](https://pokopia.cv/maps) and [Pokopia Map](https://pokopiamap.com/map/bubbly-basin). They are schematic. The coordinate grid preserves all 194 X/Z records, including two outside Bleak Beach. Some item sources, charge units, recipes with generic slots  need review. Do not infer availability from an empty field. Local builds can include extra item descriptions and a user-supplied reference map, omitted from deployment.
 
-## Release 0.4.1
+## Release 1.0.0
+
+The album follows the community collection order where known. Unknown entries open the same detail panel as collected entries. Item printing and selected resource actions use item-acquisition.json from the credited database. Only target-matched drops with an identified source and no extra conditions are included.
+
+The six zone diagrams derive from 128 × 128 game tables in LD_C0_R.BIN. The region assignments and scale are inferred. The first little-endian zone code in each 25-byte cell determines its color. Cropping bounds and record IDs are in src/data/zones.json. Positions use (X/16 − x)/w and (Z/16 − y)/h with Y shown separately. The 194 catalog entries land inside populated cells. This is a consistency check. Exact visual alignment with the game remains unverified. The other layers preserve older custom pins and backgrounds.
+
 
 Run npm ci, npm test and npm run build with Node 22.12+ or 24. The test script runs vue-tsc for TypeScript modules and typed Vue components plus tests for catalog joins, profile validation, calculations,  service worker failure recovery. The existing JavaScript views use runtime verification. The GitHub workflow repeats installation, checks and the production build on pushes and pull requests.
 
