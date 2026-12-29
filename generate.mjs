@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 const { db, areas, pins } = JSON.parse(readFileSync("src/data/db.json"));
 for (const [id, details] of Object.entries(JSON.parse(readFileSync("src/data/acquisition.json")))) Object.assign(db[id],details);
@@ -51,52 +51,23 @@ const featured = [
 ];
 const art = featured.map((id) => db[id].img + "-" + db[id].icon);
 write("index", { entries, areas, pins, sources, art });
-for (const name of ["item", "pokemon", "habitat"]) {
-  const input = "public/" + name + ".webp";
-  const { height } = await sharp(input).metadata();
-  const pixels = await sharp(input).ensureAlpha().raw().toBuffer();
-  // Center bottom-aligned artwork without changing its native pixel size.
-  if (name === "pokemon") {
-    const stride=2560*4;
-    for(let y=0;y<height;y+=128) for(let x=0;x<2560;x+=128){
-      let top=128,bottom=-1;
-      for(let j=0;j<128;j++)for(let i=0;i<128;i++){
-        if(pixels[(y+j)*stride+(x+i)*4+3]>10){top=Math.min(top,j);bottom=Math.max(bottom,j)}
-      }
-      const shift=Math.round((127-top-bottom)/2);
-      if(!shift)continue;
-      const temp=Buffer.alloc(128*512);
-      for(let j=0;j<128;j++){
-        const offset=(y+j)*stride+x*4;
-        if(j+shift>=0&&j+shift<128)pixels.copy(temp,(j+shift)*512,offset,offset+512);
-      }
-      for(let j=0;j<128;j++)temp.copy(pixels,(y+j)*stride+x*4,j*512,j*512+512)
-    }
-  }
-  const slice = (left, top, width, h, out) => {
-    const tile=sharp(pixels, { raw: { width: 2560, height, channels: 4 } })
-      .extract({ left, top, width, height: h })
-      ;
-    if(name==="habitat") tile.resize(width*2,h*2,{kernel:"lanczos3"}).sharpen({sigma:1.25,m1:0.65,m2:1.55});
-    return tile.webp({ lossless:true, effort:2 }).toFile(dir + "/" + out + ".webp");
-  };
-  for (let row = 0; row < height / 128; row += 3)
-    await slice(
-      0,
-      row * 128,
-      2560,
-      Math.min(384, height - row * 128),
-      name + "-" + row / 3,
-    );
-  for (const id of featured) {
-    const d = db[id];
-    if (name === d.img)
-      await slice(
-        (d.icon % 20) * 128,
-        Math.floor(d.icon / 20) * 128,
-        128,
-        128,
-        "home-" + name + "-" + d.icon,
-      );
-  }
+
+const source = "src/illustrations";
+const coverage = JSON.parse(readFileSync(source + "/coverage.json"));
+for (const file of readdirSync(source)) {
+  if (/^(habitat|item|pokemon)-[0-9]+\.webp$/.test(file))
+    copyFileSync(source + "/" + file, dir + "/native-" + file);
+}
+for (const id of featured) {
+  const {img, icon} = db[id];
+  const {pixels} = coverage[img];
+  await sharp(source + "/" + img + "-" + Math.floor(icon / 60) + ".webp")
+    .extract({
+      left: (icon % 20) * pixels,
+      top: Math.floor((icon % 60) / 20) * pixels,
+      width: pixels,
+      height: pixels,
+    })
+    .webp({lossless:true})
+    .toFile(dir + "/home-native-" + img + "-" + icon + ".webp");
 }

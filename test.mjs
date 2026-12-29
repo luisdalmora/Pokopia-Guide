@@ -155,3 +155,29 @@ assert.deepEqual(missing(waiting[0]).map(k=>db[k].name),["Skitty"]);
 flags.add(waiting[0].id+"Built");
 assert.equal(missing(waiting[0]).length,1);
 console.log("Verified discovered habitat with missing Pokémon.");
+
+const {default: sharp} = await import("sharp");
+const coverage = JSON.parse(readFileSync("src/illustrations/coverage.json"));
+for(const [name,{pixels,matched,fallback,blank=[]}] of Object.entries(coverage)){
+  const ids=new Set(Object.values(db).filter(x=>x.img===name && x.icon!=null).map(x=>x.icon));
+  assert.equal(blank.length+matched+fallback.length,ids.size);
+  for(const i of fallback) assert.ok(ids.has(i));
+  for(const page of new Set([...ids].map(i=>Math.floor(i/60)))){
+    const sheet=sharp("src/illustrations/"+name+"-"+page+".webp");
+    const {width,height}=await sheet.metadata();
+    assert.equal(width,20*pixels);
+    assert.equal(height,3*pixels);
+    const alpha=await sheet.extractChannel("alpha").raw().toBuffer();
+    for(const i of ids){
+      if(Math.floor(i/60)!==page) continue;
+      let visible=false;
+      const offset=(Math.floor(i%60/20)*width+i%20)*pixels;
+      for(let y=0;y<pixels&&!visible;y++){
+        const start=offset+y*width;
+        visible=alpha.subarray(start,start+pixels).some(a=>a>30);
+      }
+      assert.equal(visible,!blank.includes(i),name+" "+i);
+    }
+  }
+}
+console.log("Verified artwork dimensions and every populated icon slot.");

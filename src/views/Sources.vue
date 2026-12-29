@@ -14,7 +14,7 @@ const { section, catalog, match } = inject("guide");
     </p>
     <p>
       Local editions match English item text by name from tables 4906 and 4915.
-      Catalog, acquisition methods, collection order, coordinates and sprite sheets adapted from
+      Catalog, acquisition methods, collection order, coordinates and fallback illustrations adapted from
       <a href="https://github.com/Xzonn/PokemonPokopiaDatabase"
         >Xzonn / PokemonPokopiaDatabase</a
       >
@@ -28,6 +28,7 @@ const { section, catalog, match } = inject("guide");
       The catalog covers 194 finds, not every item spawn.
     </p>
     <p>
+      Matched game textures supply the art for all 277 habitats, 394 Pokémon forms and 1,791 distinct item icons. Other entries retain the previous illustrations.
       Pokémon and game artwork belong to their respective owners. This is a
       development edition.
     </p>
