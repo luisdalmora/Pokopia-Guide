@@ -1,3 +1,4 @@
+import initialChecks from "../data/initial-checks.json";
 import { ref, watch, onMounted, nextTick } from "vue";
 import { empty, valid } from "../engine/engine.mjs";
 import { cloud, sync, personal, disconnect } from "./cloud";
@@ -29,31 +30,18 @@ export function useProfile({
     await pendingSave.catch(() => {});
     let v = await read(profileKey(w));
     if (token !== loading) return;
-    if (
-      import.meta.env.VITE_LOCAL_REFERENCE === "yes" &&
-      !account.value &&
-      !(await read("capture-import-v1")) &&
-      (!v || valid(v, db))
-    ) {
-      try {
-        const input = await (await fetch("/progress.json")).json();
-        const accepted = new Set(catalog.map(track));
-        if (
-          input.format === "pokopia-checks-1" &&
-          input.checks.every((k) => accepted.has(k))
-        ) {
-          if (v) await save(profileKey(w) + "-previous", v);
-          v = v || empty();
-          for (const k of input.checks) v.flags[k] = true;
-          await save(profileKey(w), v);
-          await save("capture-import-v1", true);
-        }
-      } catch {}
-    }
     if (v && !valid(v, db)) {
       note.value = "Invalid profile. Original preserved. Restore a backup.";
       page.value = "Backup & sync";
       return;
+    }
+    if (!account.value && w === "Main game" && !(await read("initial-checks-v1"))) {
+      if (v) await save(w + "-before-initial-checks", v);
+      v ??= empty();
+      // A previous explicit uncheck must win over the starting collection.
+      for (const key of initialChecks) v.flags[key] ??= true;
+      await save(w, v);
+      await save("initial-checks-v1", true);
     }
     world.value = localStorage.world = w;
     if (v && !areas.includes(v.area)) v.area = areas[0];

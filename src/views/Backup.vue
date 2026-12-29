@@ -61,6 +61,6 @@ import OfflinePanel from "../components/OfflinePanel.vue";
         </div></template
       >
     </div>
-    <p v-else>Local only. Open your personal link on this device to sync automatically.</p>
+    <p v-else>Changes are saved in this browser. Export a backup before clearing site data or moving to another device.</p>
   </section>
 </template>

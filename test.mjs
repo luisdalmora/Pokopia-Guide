@@ -149,3 +149,16 @@ assert.equal(clicked, true);
 console.log(
   "Passed optional download, failed asset recovery, partial retry and explicit activation.",
 );
+
+const initial = JSON.parse(readFileSync("src/data/initial-checks.json"));
+const keysBySection = new Map();
+for (const d of Object.values(db)) {
+  if (d.section === "Pokédex") keysBySection.set("registered/"+d.cat+"/"+d.num,"pokemon");
+  if (d.section === "Habitat Dex") keysBySection.set(d.id+"Discovered","habitats");
+  if (d.section === "Items") keysBySection.set(d.id+"Obtained","items");
+}
+assert.equal(new Set(initial).size,1861);
+assert.equal(initial.length,1861);
+for(const [type,count] of Object.entries({pokemon:384,habitats:274,items:1203}))
+  assert.equal(initial.filter(k=>keysBySection.get(k)===type).length,count);
+console.log("Verified starter collection and identifiers.");

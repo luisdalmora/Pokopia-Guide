@@ -4,7 +4,12 @@ const url = import.meta.env.VITE_SUPABASE_URL || defaults.url,
   key = import.meta.env.VITE_SUPABASE_ANON_KEY || defaults.key;
 const storageKey = "pokopia-personal";
 const supplied = /^#guide=([0-9a-f]{64})$/.exec(location.hash)?.[1];
-let link = supplied || localStorage.getItem(storageKey);
+const linkedTab = new URLSearchParams(location.search).get("mode") === "personal";
+const link = supplied || (linkedTab ? sessionStorage.getItem(storageKey) : null);
+if (supplied) {
+  sessionStorage.setItem(storageKey, supplied);
+  history.replaceState(null, "", location.pathname + "?mode=personal");
+}
 
 export const cloud = Boolean(link);
 async function rpc(input: object) {
@@ -23,8 +28,9 @@ export async function personal() {
   return {id:Array.from(new Uint8Array(id), n=>n.toString(16).padStart(2,"0")).join("")};
 }
 export function disconnect() {
+  sessionStorage.removeItem(storageKey);
   localStorage.removeItem(storageKey);
-  location.reload();
+  location.replace(location.pathname);
 }
 export async function sync(options:any) {
   if (!link || options.world!=="Main game") throw Error("Check your personal link.");
@@ -33,10 +39,6 @@ export async function sync(options:any) {
     async remote() {
       const result = await rpc({});
       if (!result?.payload) throw Error("Sync paused.");
-      if (supplied && location.hash === "#guide="+supplied) {
-        localStorage.setItem(storageKey,supplied);
-        history.replaceState(null,"",location.pathname + location.search);
-      }
       return result;
     },
     async write(previous:string|undefined,payload:unknown) {

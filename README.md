@@ -4,7 +4,7 @@ Private fan guide for Pokémon Pokopia. Vue 3, TypeScript, Vite and IndexedDB. U
 
 ## Profiles
 
-The main profile stores checklists, inventory, projects, houses and personal pins. Export your profile under More → Backup & sync before moving between origins. Open your private link on each device to sync. Anyone with this link can read and edit the profile. Keep the link private. The public URL alone does not grant access. Disconnecting removes the link from browser storage but retains local backups. Apply personal.sql to install the revision-checked RPC. Provision a new world with a random 32-byte hex link, storing only its SHA-256 digest and a valid initial profile in guide_private.worlds. Never commit personal links or progress.
+The main profile stores checklists, inventory, projects, houses and personal pins. Export your profile under More → Backup & sync before moving between origins. The home page applies the approved public snapshot (1,861 checklist keys) once per local profile. Later edits stay in IndexedDB. Only opening the separate private link enables sync. Anyone with this link can read and edit the profile. Keep the link private. The public URL alone does not grant access. Disconnecting removes the link from browser storage but retains local backups. Apply personal.sql to install the revision-checked RPC. Provision a new world with a random 32-byte hex link, storing only its SHA-256 digest and a valid initial profile in guide_private.worlds. Never commit personal links or live profile backups.
 
 
 ## Provenance

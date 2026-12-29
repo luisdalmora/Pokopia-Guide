@@ -476,8 +476,10 @@ const {
   password,
   email,
 });
+const initialized = ref(false);
 watch(ready, (v) => {
   if (v) {
+    initialized.value = true;
     const k = localStorage.getItem(profileKey() + ":last");
     lastPage.value = views[k] ? k : "";
     recency.value = (localStorage.getItem(profileKey() + ":stars") || "")
@@ -684,7 +686,8 @@ provide("guide", {
       <h1>{{ page }}</h1>
       <button v-if="undo" @click="revert">Undo batch</button>
     </div>
-    <component :is="views[page]" :key="page" />
+    <div v-if="!initialized && page === 'Dashboard'" role="status" class="loading">Loading progress…</div>
+    <component v-else :is="views[page]" :key="page" />
     <footer v-if="page !== 'Maps'">
       Pokopia Guide · Private preview ·
       <button @click="go('Sources')">Data & credits</button
