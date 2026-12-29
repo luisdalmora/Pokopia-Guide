@@ -4,7 +4,7 @@ Private fan guide for Pokémon Pokopia. Vue 3, TypeScript, Vite and IndexedDB. U
 
 ## Profiles
 
-Each world has its own checklist, inventory, projects, houses and personal pins. Export both worlds separately under More → Backup & sync before moving between origins. The optional Supabase integration requires applying sync.sql once to a new project, enabling email authentication and configuring VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time. Use only the publishable or anon key. Sync now uploads or retrieves a whole world. Conflicts require a choice. This is not automatic background synchronization. A shared browser retains local profiles across logins.
+Each world has its own checklist, inventory, projects, houses and personal pins. Export both worlds separately under More → Backup & sync before moving between origins. The optional Supabase integration requires applying sync.sql once to a new project, enabling email authentication and configuring VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time. Use only the publishable or anon key. When configured, both worlds synchronize after changes, reconnect, focus and periodic checks. Different records merge independently. Sync now prompts for conflicting changes. Guest and signed-in progress stay separate in IndexedDB. The browser retains cached profiles after sign-out.
 
 ## Provenance
 
@@ -12,4 +12,4 @@ Catalog, sprite sheets and field positions adapted from [Xzonn / PokemonPokopiaD
 
 ## Coverage
 
-This is a development edition. Counts include forms and separate item IDs. No equivalence with a particular installed version or entitlement to DLC is asserted. Coordinates are normalized X/Z points without verified terrain. Some item sources, charge units, recipes with generic slots and story conditions need review. Do not infer availability from an empty field. Local builds can include extra item descriptions and a user-supplied reference map, omitted from deployment.
+This is a development edition. Counts include forms and separate item IDs. No equivalence with a particular installed version or entitlement to DLC is asserted. Eight approximate terrain diagrams use community cartography from [Pokopia.cv](https://pokopia.cv/maps) and [Pokopia Map](https://pokopiamap.com/map/bubbly-basin). They are schematic. The coordinate grid preserves all 194 X/Z records, including two outside Bleak Beach. Some item sources, charge units, recipes with generic slots and story conditions need review. Do not infer availability from an empty field. Local builds can include extra item descriptions and a user-supplied reference map, omitted from deployment.

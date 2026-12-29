@@ -26,6 +26,46 @@ const box = ref(),
   sel = ref(),
   label = ref(""),
   kind = ref("Resource");
+const region = computed(() => p.areas.indexOf(p.s.area));
+const floor = ref("Surface");
+const layer = computed(() =>
+  floor.value === "Coordinates"
+    ? -1
+    : floor.value === "Underground"
+      ? region.value === 2
+        ? 7
+        : 8
+      : region.value,
+);
+const floors = computed(() =>
+  region.value === 6
+    ? ["Coordinates"]
+    : [
+        "Surface",
+        ...([2, 5].includes(region.value) ? ["Underground"] : []),
+        "Coordinates",
+      ],
+);
+function autoFloor() {
+  const pin = p.pins.find(
+    (t) =>
+      t.area === p.s.area &&
+      q.value &&
+      t.name.toLowerCase().includes(q.value.toLowerCase()),
+  );
+  floor.value =
+    region.value === 6 || pin?.layer === -1
+      ? "Coordinates"
+      : pin?.layer >= 7
+        ? "Underground"
+        : "Surface";
+}
+autoFloor();
+watch(floor, () => {
+  reset();
+  sel.value = null;
+  placing.value = false;
+});
 let pts = new Map(),
   dist = 0;
 function reset() {
@@ -73,6 +113,7 @@ function up(e) {
       left: x,
       top: y,
       own: true,
+      layer: layer.value,
     };
     p.s.pins.push(pin);
     sel.value = pin;
@@ -87,6 +128,7 @@ watch(
     sel.value = null;
     q.value = "";
     cat.value = "";
+    autoFloor();
   },
 );
 const points = computed(() => {
@@ -99,9 +141,15 @@ const points = computed(() => {
   };
   const x = norm("x"),
     z = norm("z");
-  return a
-    .map((t) => ({ ...t, left: x(t), top: z(t) }))
-    .concat(p.s.pins.filter((t) => t.area === p.s.area));
+  return (
+    layer.value === -1
+      ? a.map((t) => ({ ...t, left: x(t), top: z(t) }))
+      : a.filter((t) => t.layer === layer.value)
+  ).concat(
+    p.s.pins.filter(
+      (t) => t.area === p.s.area && (t.layer ?? -1) === layer.value,
+    ),
+  );
 });
 const list = computed(() =>
   points.value.filter(
@@ -125,6 +173,8 @@ const marks = {
   <div class="bar">
     <select v-model="s.area">
       <option v-for="a in areas">{{ a }}</option></select
+    ><select aria-label="Map layer" v-model="floor">
+      <option v-for="f in floors">{{ f }}</option></select
     ><input placeholder="Find a point" v-model="q" /><select v-model="cat">
       <option value="">All categories</option>
       <option v-for="(_, k) in marks">{{ k }}</option></select
@@ -173,6 +223,9 @@ const marks = {
         <div
           class="plane"
           :style="{
+            backgroundImage:
+              layer >= 0 ? 'url(/map' + layer + '.svg)' : undefined,
+            backgroundSize: layer >= 0 ? '100% 100%' : undefined,
             transform:
               'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')',
           }"
@@ -219,8 +272,29 @@ const marks = {
     <section class="panel">
       <h3>Field coordinates</h3>
       <p>
-        Community X/Z positions scaled to this grid. Terrain and orientation are
-        unverified. Your pins are local to this area.
+        <template v-if="layer >= 0"
+          >Approximate terrain and positions. Coordinates shows all catalog
+          points across floors and your older grid pins.
+          <span v-if="region === 1"
+            >Two points fall outside the survey.</span
+          ></template
+        >
+        <template v-else
+          >Relative X/Z grid. Personal pins stay on the layer where you placed
+          them.</template
+        >
+      </p>
+      <p v-if="layer >= 0">
+        <a href="https://pokopia.cv/maps" target="_blank" rel="noopener"
+          >Pokopia.cv</a
+        >
+        ·
+        <a
+          href="https://pokopiamap.com/map/bubbly-basin"
+          target="_blank"
+          rel="noopener"
+          >Pokopia Map</a
+        >
       </p>
       <details v-if="localMap && s.area === areas[0]">
         <summary>View supplied reference map</summary>

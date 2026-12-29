@@ -155,7 +155,10 @@ watch(
 async function load(w) {
   ready.value = false;
   world.value = localStorage.world = w;
-  let v = await read(w);
+  const token = ++loading;
+  await pendingSave.catch(() => {});
+  let v = await read(profileKey(w));
+  if (token !== loading) return;
   if (v && !valid(v, db)) {
     note.value = "Invalid profile. Original preserved. Restore a backup.";
     page.value = "Backup & sync";
@@ -175,14 +178,29 @@ watch(
   s,
   () => {
     if (!ready.value) return;
-    save(world.value, { ...s.value, stamp: Date.now() }).catch(() =>
-      say("Storage failed. Export a backup now."),
-    );
+    edit++;
+    pendingSave = save(profileKey(), { ...s.value, stamp: Date.now() });
+    pendingSave
+      .then(() => queueSync())
+      .catch(() => say("Storage failed. Export a backup now."));
   },
   { deep: true, flush: "post" },
 );
 onMounted(async () => {
+  if (cloud) {
+    account.value = (await cloud.auth.getSession()).data.session?.user || null;
+    cloud.auth.onAuthStateChange((event, session) => {
+      if (event !== "INITIAL_SESSION")
+        setTimeout(() => switchAccount(session?.user || null), 0);
+    });
+    window.addEventListener("online", () => queueSync(100));
+    window.addEventListener("focus", () => runSync(false));
+    setInterval(() => {
+      if (!document.hidden) runSync(false);
+    }, 30000);
+  }
   await load(world.value);
+  if (account.value) queueSync(50);
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.ready.then(async () => {
       const keys = (await caches.keys()).filter((k) =>
@@ -340,7 +358,14 @@ function saveProject() {
   if (!project.value.trim()) return;
   const { queue, choice, variant, expand } = s.value;
   s.value.projects.push(
-    clone({ name: project.value, queue, choice, variant, expand }),
+    clone({
+      id: crypto.randomUUID(),
+      name: project.value,
+      queue,
+      choice,
+      variant,
+      expand,
+    }),
   );
   project.value = "";
 }
@@ -375,7 +400,12 @@ function match(h) {
 }
 function createRoom() {
   if (house.value.trim()) {
-    s.value.houses.push({ name: house.value, area: s.value.area, members: [] });
+    s.value.houses.push({
+      id: crypto.randomUUID(),
+      name: house.value,
+      area: s.value.area,
+      members: [],
+    });
     house.value = "";
   }
 }
@@ -427,13 +457,16 @@ function exportData() {
 }
 async function restore(v) {
   if (!valid(v, db)) throw Error("Backup failed validation");
-  await save(world.value + "-previous", (await read(world.value)) || empty());
+  edit++;
+  const key = profileKey();
+  await save(key + "-previous", (await read(key)) || empty());
   ready.value = false;
   s.value = v;
-  await save(world.value, v);
+  await save(key, v);
   await nextTick();
   ready.value = true;
   undo.value = null;
+  queueSync();
   say("Profile restored");
 }
 async function importData(e) {
@@ -445,25 +478,140 @@ async function importData(e) {
   }
   e.target.value = "";
 }
+const account = ref(null),
+  syncStatus = ref("Local only");
+const profileKey = (w = world.value) =>
+  account.value ? "user:" + account.value.id + ":" + w : w;
+let pendingSave = Promise.resolve(),
+  timeout,
+  edit = 0,
+  loading = 0,
+  paused = false;
+function queueSync(delay = 1200) {
+  clearTimeout(timeout);
+  if (!cloud || !account.value || !ready.value || paused) return;
+  syncStatus.value = navigator.onLine
+    ? "Changes queued"
+    : "Offline · changes saved here";
+  timeout = setTimeout(() => runSync(false), delay);
+}
+async function runSync(manual = false) {
+  if (
+    !cloud ||
+    !account.value ||
+    !ready.value ||
+    syncing.value ||
+    (!manual && paused)
+  )
+    return;
+  if (!navigator.onLine) {
+    syncStatus.value = "Offline · waiting for connection";
+    return;
+  }
+  const owner = account.value.id;
+  syncing.value = true;
+  try {
+    await pendingSave;
+    for (const w of [
+      world.value,
+      world.value === "Main game" ? "Cloud Island" : "Main game",
+    ]) {
+      const key = profileKey(w),
+        before = edit;
+      const local = (await read(key)) || {
+        ...empty(),
+        area: w === "Cloud Island" ? w : areas[0],
+      };
+      const last = await read(key + ":synced");
+      const next = await sync({
+        world: w,
+        local,
+        owner,
+        db,
+        last,
+        ask(keys) {
+          if (!manual) return;
+          const choice = prompt(
+            "Both devices edited " +
+              keys.slice(0, 4).join(", ") +
+              ". Type local or remote for conflicting fields. Cancel to leave them pending.",
+          );
+          return choice?.trim().toLowerCase();
+        },
+      });
+      if (owner !== account.value?.id || before !== edit) {
+        queueSync();
+        return;
+      }
+      if (JSON.stringify(next) !== JSON.stringify(local)) {
+        await save(key + "-previous", local);
+        if (before !== edit || owner !== account.value?.id) {
+          queueSync();
+          return;
+        }
+        const write = save(key, next);
+        if (w === world.value) {
+          ready.value = false;
+          s.value = clone(next);
+          undo.value = null;
+          await nextTick();
+          ready.value = true;
+        }
+        await write;
+      }
+      await save(key + ":synced", next);
+    }
+    paused = false;
+    syncStatus.value = "Synced · " + new Date().toLocaleTimeString();
+  } catch (e) {
+    paused = /Conflict|validation|Invalid profile/.test(e.message);
+    syncStatus.value = e.message;
+    if (manual) say(e.message);
+  } finally {
+    syncing.value = false;
+  }
+}
+async function switchAccount(user) {
+  if (user?.id === account.value?.id) return;
+  clearTimeout(timeout);
+  await pendingSave.catch(() => {});
+  account.value = user || null;
+  paused = false;
+  edit++;
+  syncStatus.value = user ? "Connecting…" : "Local only";
+  await load(world.value);
+  if (user) queueSync(50);
+}
+async function importGuest() {
+  const v = await read(world.value);
+  if (!v) return say("No guest progress saved for this world.");
+  if (
+    confirm(
+      "Replace this signed-in world with local guest progress and sync? A backup will be kept.",
+    )
+  ) {
+    await restore(v);
+    queueSync();
+  }
+}
 async function connect(action) {
+  if (action === "sync") return runSync(true);
   try {
     syncing.value = true;
-    if (action === "sync") {
-      await sync(
-        world.value,
-        (await read(world.value)) || clone(s.value),
-        restore,
-      );
-      say("Sync complete");
+    if (action === "signOut") {
+      const { error } = await cloud.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      await switchAccount(null);
     } else {
-      let { error } = await cloud.auth[action]({
-        email: email.value,
+      const { data, error } = await cloud.auth[action]({
+        email: email.value.trim(),
         password: password.value,
       });
       if (error) throw error;
-      say("Account updated");
-      password.value = "";
+      if (data.session) await switchAccount(data.session.user);
+      else say("Check your email to confirm your account, then sign in.");
     }
+    password.value = "";
   } catch (e) {
     say(e.message);
   } finally {
@@ -479,6 +627,7 @@ async function connect(action) {
       </button>
       <div class="bar">
         <select
+          :disabled="syncing"
           aria-label="World"
           :value="world"
           @change="load($event.target.value)"
@@ -681,34 +830,73 @@ async function connect(action) {
         <h2>Local profile · {{ world }}</h2>
         <p>
           {{ offline }} · The offline guide includes all three image sheets and
-          the coordinate grid.
+          the terrain diagrams and coordinate grid.
         </p>
         <div class="bar">
           <button @click="exportData">Export backup</button
           ><input type="file" accept=".json" @change="importData" /><button
-            @click="read(world + '-previous').then((v) => v && restore(v))"
+            @click="
+              read(profileKey() + '-previous').then((v) => v && restore(v))
+            "
           >
             Restore previous import
           </button>
         </div>
         <h2>Optional sync</h2>
-        <div class="bar" v-if="cloud">
-          <input placeholder="Email" v-model="email" /><input
-            type="password"
-            placeholder="Password"
-            v-model="password"
-          /><button
-            v-for="(k, i) in [
-              'signUp',
-              'signInWithPassword',
-              'signOut',
-              'sync',
-            ]"
-            @click="connect(k)"
-            :disabled="syncing"
+        <div v-if="cloud">
+          <template v-if="account">
+            <p>
+              {{ account.email }} · <b role="status">{{ syncStatus }}</b>
+            </p>
+            <p>
+              Both worlds sync automatically when online. Offline edits stay on
+              this device until reconnection. Guest progress is separate.
+            </p>
+            <div class="bar">
+              <button
+                class="primary"
+                :disabled="syncing"
+                @click="connect('sync')"
+              >
+                Sync now</button
+              ><button :disabled="syncing" @click="importGuest">
+                Import guest progress</button
+              ><button :disabled="syncing" @click="connect('signOut')">
+                Sign out
+              </button>
+            </div></template
           >
-            {{ ["Create account", "Sign in", "Sign out", "Sync now"][i] }}
-          </button>
+          <form
+            v-else
+            class="bar"
+            @submit.prevent="connect('signInWithPassword')"
+          >
+            <input
+              type="email"
+              autocomplete="email"
+              required
+              placeholder="Email"
+              v-model="email"
+            /><input
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="Password"
+              v-model="password"
+            />
+            <button :disabled="syncing" class="primary">Sign in</button
+            ><button
+              type="button"
+              :disabled="syncing"
+              @click="connect('signUp')"
+            >
+              Create account
+            </button>
+            <p>
+              Sign in on both devices with the same email. Local progress stays
+              separate until you import it.
+            </p>
+          </form>
         </div>
         <p v-else>
           Cloud sync is not configured. Transfer a JSON backup between devices.
