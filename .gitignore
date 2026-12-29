@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vercel/
+.env*
+*.log
+*.jks
+*.keystore
+*.zip
+*.nup
+*.bin
+*.fdata
+*.rdb
+*.rdx
+*.file
+*.idx
+public/reference.webp
