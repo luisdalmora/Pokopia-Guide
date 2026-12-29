@@ -1,7 +1,8 @@
+import defaults from "./public.json";
 import { createClient } from "@supabase/supabase-js";
 import { reconcile } from "./merge.mjs";
-const url = import.meta.env.VITE_SUPABASE_URL,
-  key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL || defaults.url,
+  key = import.meta.env.VITE_SUPABASE_ANON_KEY || defaults.key;
 export const cloud = url && key ? createClient(url, key) : null;
 export async function sync(options: any) {
   if (!cloud) throw Error("Sync not configured");
