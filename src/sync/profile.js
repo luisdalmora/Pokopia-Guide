@@ -104,6 +104,26 @@ export function useProfile({
     await load(world.value).catch(() =>
       say("Storage unavailable. Allow site storage and reload."),
     );
+    if (!account.value && location.hash.startsWith("#checks=")) {
+      try {
+        const encoded = location.hash.slice(8);
+        if (!/^[a-zA-Z0-9_-]{1,1600}$/.test(encoded)) throw Error();
+        const keys = [...new Set(catalog.filter(d=>["Pokédex","Habitat Dex","Items"].includes(d.section)).map(track))].sort();
+        const bytes = Uint8Array.from(atob(encoded.replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+        const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
+        const id = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(keys.join("\n"))));
+        if (buffer.length!==8+Math.ceil(keys.length/8)||id.slice(0,8).some((n,i)=>n!==buffer[i])) throw Error();
+        const next=clone(s.value);
+        let count=0;
+        keys.forEach((k,i)=>{
+          if ((buffer[8+(i>>3)] & (1<<(i%8))) && !(k in next.flags)) {next.flags[k]=true;count++;}
+        });
+        if (count && confirm("Add "+count+" checks from your screenshots? Existing progress will be kept.")) await restore(next);
+        history.replaceState(null,"",location.pathname);
+        if (!count) say("Already imported.");
+      } catch { say("Could not import this link. Use Import progress instead."); }
+    }
     if (account.value) queueSync(50);
   });
   function exportData() {
