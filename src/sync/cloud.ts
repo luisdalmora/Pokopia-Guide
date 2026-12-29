@@ -3,14 +3,16 @@ import { reconcile } from "./merge.mjs";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const cloud = url && key ? createClient(url, key) : null;
-export async function sync(options) {
+export async function sync(options: any) {
+  if (!cloud) throw Error("Sync not configured");
+  const client = cloud;
   const { owner, world } = options;
   const {
     data: { user },
     error,
   } = await cloud.auth.getUser();
   if (error || user?.id !== owner) throw Error("Sign in again to sync.");
-  const table = () => cloud.from("guide_profiles");
+  const table = () => client.from("guide_profiles");
   return reconcile({
     ...options,
     async remote() {
@@ -22,7 +24,7 @@ export async function sync(options) {
       if (error) throw error;
       return data;
     },
-    async write(previous, payload) {
+    async write(previous: string | undefined, payload: unknown) {
       const revision = crypto.randomUUID();
       const result = await (
         previous

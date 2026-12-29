@@ -63,7 +63,8 @@ export function valid(s, db) {
         !Number.isSafeInteger(n) ||
         n < 0 ||
         n > 999999 ||
-        (k === "variant" && !db[id].variants?.[n])
+        (k === "variant" &&
+          n >= (db[id].variants?.length ?? db[id].variantCount ?? 0))
       )
         return false;
   return (

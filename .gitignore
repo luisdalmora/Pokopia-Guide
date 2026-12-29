@@ -15,3 +15,6 @@ dist/
 *.idx
 public/reference.webp
 public/progress.json
+
+!.env.example
+public/content/

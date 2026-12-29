@@ -1,8 +1,4 @@
-import { createApp } from "vue";
-import App from "./App.vue";
-import "./style.css";
-async function init() {
-  const data = await (await fetch("/db.json")).json();
+export async function storage() {
   const db = await new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open("pokopia-guide", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("profiles");
@@ -22,12 +18,7 @@ async function init() {
       t.oncomplete = () => ok();
       t.onabort = () => no(t.error);
     });
-  createApp(App, { ...data, save, read }).mount("#app");
-  if (import.meta.env.PROD && "serviceWorker" in navigator)
-    navigator.serviceWorker.register("/sw.js").catch(console.error);
+  await read("Main game");
+  localStorage.getItem("theme");
+  return { read, save };
 }
-init().catch(
-  () =>
-    (document.body.innerText =
-      "Could not open the local database. Allow site storage and reload."),
-);

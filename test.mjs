@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { plan, empty, valid } from "./engine.mjs";
-const { db, pins } = JSON.parse(readFileSync("public/db.json"));
+import { plan, empty, valid } from "./src/engine/engine.mjs";
+const { db, pins } = JSON.parse(readFileSync("src/data/db.json"));
 for (const [id, d] of Object.entries(db)) {
   assert.equal(id, d.id);
   for (const k of [
@@ -60,7 +60,7 @@ assert(plan(fake, s).cycles.includes("a"));
 console.log(
   "Passed links, sheet bounds, coordinates, clean profile, invalid stock, 3 habitats + 2 buildings, partial stock, intermediates, rounding, cycles, no inventory mutation.",
 );
-import { merge, reconcile } from "./merge.mjs";
+import { merge, reconcile } from "./src/sync/merge.mjs";
 for (const pin of pins) {
   assert(db[pin.item]);
   if (pin.layer !== -1)
@@ -99,4 +99,53 @@ orig.tasks.push({ id: "1", name: "First" });
 assert.deepEqual(merge(orig, empty(), orig).out.tasks, []);
 console.log(
   "Passed map links, bounds, two profiles, conflict pause, choice, stale revision retry, invalid payload and deletion.",
+);
+import { readFileSync as read } from "node:fs";
+import vm from "node:vm";
+const worker = read("worker.js", "utf8");
+const cached = new Set();
+const messages = [];
+const fakeCache = {
+  match: async (key) => cached.has(key),
+  put: async (key) => cached.add(key),
+  keys: async () =>
+    [...cached].map((key) => ({ url: "https://example.test" + key })),
+};
+let bad = "/icon.svg",
+  clicked = false;
+const self = {
+  clients: { matchAll: async () => [{ postMessage: (m) => messages.push(m) }] },
+  skipWaiting: async () => {
+    clicked = true;
+  },
+};
+vm.runInNewContext(worker, {
+  self,
+  caches: { open: async () => fakeCache },
+  version: "test",
+  core: ["/index.html", "/icon.svg"],
+  pack: ["/large.webp"],
+  bytes: 1024,
+  AbortSignal,
+  URL,
+  fetch: async (key) => ({ ok: key !== bad, headers: { get: () => "" } }),
+});
+async function fire(handler, type) {
+  let task;
+  handler({ data: { type }, waitUntil: (t) => (task = t) });
+  await task;
+}
+await fire(self.oninstall);
+assert.deepEqual([...cached], ["/index.html"]);
+bad = "/large.webp";
+await fire(self.onmessage, "pack");
+assert.equal(messages.at(-1).complete, false);
+bad = "";
+await fire(self.onmessage, "pack");
+assert.equal(messages.at(-1).complete, true);
+assert.equal(clicked, false);
+await fire(self.onmessage, "activate");
+assert.equal(clicked, true);
+console.log(
+  "Passed optional download, failed asset recovery, partial retry and explicit activation.",
 );

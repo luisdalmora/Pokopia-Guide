@@ -1,4 +1,4 @@
-import { empty, valid } from "./engine.mjs";
+import { empty, valid } from "../engine/engine.mjs";
 function canonical(v) {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === "object")

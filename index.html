@@ -1,1 +1,60 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pokopia Guide</title><meta name="theme-color" content="#782d44"><link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest"></head><body style="margin:0"><div id="app">Opening your field guide…</div><script type="module" src="/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Pokopia Guide</title>
+    <meta name="theme-color" content="#3856a5" />
+    <meta
+      name="description"
+      content="Explore habitats, plan recipes and track your Pokopia collection on any device."
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta property="og:title" content="Pokopia Guide" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:description"
+      content="Your field guide to Pokémon, habitats, crafting and cooking."
+    />
+    <meta property="og:url" content="https://pokopia-guide-one.vercel.app/" />
+    <meta
+      property="og:image"
+      content="https://pokopia-guide-one.vercel.app/512.png"
+    />
+    <link rel="apple-touch-icon" href="/192.png" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      .boot {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        text-align: center;
+        min-height: 100dvh;
+        color: #3856a5;
+        background: #f3f7ff;
+        font: 600 16px system-ui;
+        padding: 0 20px;
+      }
+      .boot progress {
+        accent-color: #3856a5;
+      }
+      .boot:has(button:not([hidden])) progress {
+        display: none;
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <div id="app">
+      <div class="boot">
+        <img src="/icon.svg" width="68" />
+        <p id="boot" role="status">Opening your field guide…</p>
+        <progress></progress><button hidden id="retry">Try again</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

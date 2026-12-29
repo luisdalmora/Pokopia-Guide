@@ -24,6 +24,8 @@ const p = defineProps([
   "open",
   "focus",
 ]);
+const showList = ref(false),
+  showFilters = ref(false);
 const mapKey = computed(() => "terrain:" + layer.value);
 const personal = ref(""),
   terrainStatus = ref("");
@@ -127,6 +129,13 @@ watch(floor, () => {
 });
 let pts = new Map(),
   dist = 0;
+function full() {
+  const el = box.value.closest(".mapPage");
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (el.requestFullscreen)
+    el.requestFullscreen().catch(() => el.classList.toggle("edge"));
+  else el.classList.toggle("edge");
+}
 function reset() {
   dx.value = dy.value = 0;
   scale.value = 1;
@@ -229,20 +238,44 @@ const marks = {
 };
 </script>
 <template>
-  <div class="bar">
-    <select v-model="s.area">
+  <div class="bar mapFilter" :class="{ expanded: showFilters }">
+    <button
+      @click="
+        showList = !showList;
+        showFilters = false;
+      "
+      :class="{ active: showList }"
+    >
+      Finds
+    </button>
+    <select aria-label="Region" v-model="s.area">
       <option v-for="a in areas">{{ a }}</option></select
+    ><button
+      class="filtertoggle"
+      @click="
+        showFilters = !showFilters;
+        showList = false;
+      "
+      :aria-expanded="showFilters"
+    >
+      Filters {{ pending || cat || q ? "•" : "" }}</button
     ><select aria-label="Map layer" v-model="floor">
       <option v-for="f in floors">{{ f }}</option></select
     ><input placeholder="Find a point" v-model="q" /><select v-model="cat">
       <option value="">All categories</option>
       <option v-for="(_, k) in marks">{{ k }}</option></select
     ><label><input type="checkbox" v-model="pending" /> Missing only</label
-    ><button @click="placing = !placing">
+    ><button
+      @click="
+        placing = !placing;
+        showFilters = false;
+      "
+    >
       {{ placing ? "Cancel" : "+ Custom pin" }}
     </button>
   </div>
-  <div v-if="placing" class="bar">
+  <div v-if="placing" class="bar pinForm">
+    <button @click="placing = false">Cancel</button>
     <input placeholder="Pin name" v-model="label" /><select v-model="kind">
       <option v-for="k in ['Resource', 'Pokémon', 'Collectible', 'Custom']">
         {{ k }}
@@ -257,14 +290,7 @@ const marks = {
         ><button aria-label="Zoom out" @click="zoom(scale / 1.4)">
           <Minus /></button
         ><button aria-label="Reset" @click="reset"><LocateFixed /></button
-        ><button
-          aria-label="Full screen"
-          @click="
-            box.ownerDocument.fullscreenElement
-              ? box.ownerDocument.exitFullscreen()
-              : box.requestFullscreen()
-          "
-        >
+        ><button aria-label="Full screen" @click="full()">
           <Maximize /></button
         >{{ list.length }} points
       </div>
@@ -342,7 +368,7 @@ const marks = {
         </button>
       </div>
     </div>
-    <section class="panel">
+    <section class="panel" :class="{ closed: !showList }">
       <div class="line">
         <h3>Finds</h3>
         <small
