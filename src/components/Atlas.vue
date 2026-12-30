@@ -27,7 +27,7 @@ const p = defineProps([
 ]);
 const showList = ref(innerWidth>1060),
   showFilters = ref(false);
-const mapKey = computed(() => "terrain:" + layer.value);
+const mapKey = computed(() => floor.value==="Relief" ? "relief:" + region.value : "terrain:" + layer.value);
 const personal = ref(""),
   terrainStatus = ref("");
 let rev = 0;
@@ -90,10 +90,10 @@ const box = ref(),
   kind = ref("Resource");
 const region = computed(() => p.areas.indexOf(p.s.area));
 const zone=computed(()=>zones[region.value]);
-const floor = ref("Game zones");
+const floor = ref("Surface");
 const ratio=computed(()=>layer.value>=10 ? zone.value.w/zone.value.h : [481/477,533/548,469/533,686/689,1,1,1,471/532,1][layer.value] || 1);
 const layer = computed(() =>
-  floor.value === "Game zones" ? 10+region.value : floor.value === "Coordinates"
+  ["Relief", "Game zones"].includes(floor.value) ? 10+region.value : floor.value === "Coordinates"
     ? -1
     : floor.value === "Underground"
       ? region.value === 2
@@ -105,13 +105,15 @@ const floors = computed(() =>
   region.value === 6
     ? ["Coordinates"]
     : [
-        "Game zones", "Surface",
+        "Surface",
         ...([2, 5].includes(region.value) ? ["Underground"] : []),
-        "Coordinates",
+        "Relief", "Game zones", "Coordinates",
       ],
 );
 function autoFloor() {
-  floor.value = zone.value ? "Game zones" : "Coordinates";
+  const target = p.pins.find(t=>t.id===p.focus && t.area===p.s.area);
+  floor.value = !zone.value ? "Coordinates" : target?.layer === -1 ? "Relief"
+    : [7,8].includes(target?.layer) ? "Underground" : "Surface";
 }
 autoFloor();
 watch(mapKey, loadTerrain, { immediate: true });
@@ -131,7 +133,7 @@ function full() {
   else el.classList.toggle("edge");
 }
 function frameFinds(){
- if(layer.value<10 || !width.value || !height.value || placing.value || sel.value)return;
+ if(floor.value!=="Game zones" || !width.value || !height.value || placing.value || sel.value)return;
  const visible=points.value;
  if(!visible.length)return;
  const bounds=k=>[Math.min(...visible.map(t=>t[k])),Math.max(...visible.map(t=>t[k]))];
@@ -157,7 +159,7 @@ function zoom(n,e=null) {
   const old=scale.value;
   const rect=e?.currentTarget.getBoundingClientRect();
   const x=e?e.clientX-rect.left-rect.width/2:0,y=e?e.clientY-rect.top-rect.height/2:0;
-  scale.value = Math.min(8, Math.max(1, n));
+  scale.value = Math.min(32, Math.max(1, n));
   dx.value=x+(dx.value-x)*scale.value/old;
   dy.value=y+(dy.value-y)*scale.value/old;
   clamp();
@@ -229,7 +231,7 @@ const points = computed(() => {
   const x = norm("x"),
     z = norm("z");
   return (
-    layer.value >= 10 ? a.map(t=>({...t,left:100*(t.x/16-zone.value.x)/zone.value.w,top:100*(t.z/16-zone.value.y)/zone.value.h})) : layer.value === -1
+    layer.value >= 10 ? a.map(t=>({...t,left:100*((t.x+.5)/16-zone.value.x)/zone.value.w,top:100*((t.z+.5)/16-zone.value.y)/zone.value.h})) : layer.value === -1
       ? a.map((t) => ({ ...t, left: x(t), top: z(t) }))
       : a.filter((t) => t.layer === layer.value)
   ).concat(
@@ -276,8 +278,8 @@ const groups=computed(()=>{
 const nearby=computed(()=>groups.value.find(u=>u.id===sel.value?.id)?.members||[]);
 watch(list,l=>{if(sel.value&&!l.some(t=>t.id===sel.value.id))sel.value=null});
 function choose(t){
- if(t.members.length>1){zoom(scale.value*2); locate(t.members[0])}
- else sel.value=t.members[0];
+ if(t.members.length>1) zoom(scale.value*2);
+ locate(t.members[0]);
 }
 async function detail(){
  if(document.fullscreenElement)await document.exitFullscreen();
@@ -368,6 +370,7 @@ const marks = {
             backgroundImage:
               layer >= 0 && personal
                 ? 'url(' + personal + ')'
+                : floor==='Relief' ? 'url(/relief'+region+'.webp)'
                 : layer>=10 ? 'url(/zone'+region+'.svg)' : layer >= 0
                   ? 'url(/map' + layer + '.svg)'
                   : undefined,
@@ -380,7 +383,7 @@ const marks = {
             v-for="t in groups"
             :key="t.id"
             class="pin"
-            :aria-label="t.name"
+            :aria-label="t.members.length>1 ? t.name + ' and ' + (t.members.length-1) + ' nearby' : t.name"
             :title="t.members.map(x=>x.name).join(' · ')"
             :class="[
               t.color,
@@ -393,7 +396,7 @@ const marks = {
             }"
             @click="choose(t)"
           >
-            <b v-if="t.members.length>1" class="cluster">{{t.members.length}}</b>
+            <b v-if="t.members.length>1" class="cluster" aria-hidden="true">{{t.members.length}}</b>
             <Sprite v-if="t.item" :d="db[t.item]" :size="25" /><component
               v-else
               :is="marks[t.cat]"
@@ -401,7 +404,13 @@ const marks = {
           </button>
         </div>
       </div>
-      <small class="scaleNote" v-if="layer>=10 && !personal">Game zones · estimated 16 blocks per cell</small>
+      <small class="scaleNote" v-if="layer>=10 && !personal">
+        <template v-if="floor==='Relief'">Estimated relief · Low <i class="heightKey"></i> High · All floors</template>
+        <template v-else>Game zones · estimated 16 blocks per cell</template>
+      </small>
+      <small v-else-if="!sel && !personal" class="scaleNote">
+        {{ layer===-1 ? "Relative positions" : floor + " · approximate locations" }} · Numbers group nearby finds
+      </small>
       <div v-if="sel" class="bar selection">
         <button aria-label="Close point" @click="sel=null">×</button>
         <select v-if="nearby.length>1" aria-label="Nearby finds" :value="sel.id" @change="locate(nearby.find(t=>t.id===$event.target.value))"><option v-for="m in nearby" :value="m.id">{{m.name}} · {{m.x}}, {{m.y}}, {{m.z}}</option></select>
@@ -433,11 +442,12 @@ const marks = {
       </div>
       <details class="maptools" v-if="layer >= 0">
         <summary>
-          {{ personal ? "Your screenshot" : layer>=10?"Zone boundaries":"Terrain estimate" }} · Map options
+          {{ personal ? "Your screenshot" : floor==="Relief"?"Relative height":layer>=10?"Zone boundaries":"Terrain estimate" }} · Map options
         </summary>
         <p>
-          Zone colors show regions, not terrain. X and Z determine placement. Y is height. Coordinates includes every floor and older
-          pins.<span v-if="region === 1"> Two finds are absent from Surface.</span>
+          Number badges group nearby finds. Select a find to center it and see its coordinates.
+          X and Z locate the block. Y is its height. Relief combines every floor on an estimated height grid.
+          Game zones shows boundaries. Coordinates includes older pins.<span v-if="region === 1"> Switch to Relief for the two finds missing from Surface.</span>
         </p>
         <p>Use a screenshot cropped to the map edges on this device.</p>
         <label class="import primary"
@@ -465,7 +475,7 @@ const marks = {
             type="checkbox"
             :checked="s.flags[t.id]"
             @change="toggle(t.id)"
-          /><button @click="locate(t)" :class="{active:sel?.id===t.id}">
+          /><button @click="locate(t)" :title="t.own?t.name:t.name + ' · X ' + t.x + ' Y ' + t.y + ' Z ' + t.z" :class="{active:sel?.id===t.id}">
             <Sprite v-if="t.item" :d="db[t.item]" :size="34" />{{ t.name
             }}<small v-if="t.count > 1">×{{ t.count }}</small>
           </button>

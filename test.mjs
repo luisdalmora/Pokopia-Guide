@@ -133,7 +133,7 @@ const {areas} = JSON.parse(readFileSync("src/data/db.json"));
 assert.equal(pins.length,194);
 for(const pin of pins){
   const i=areas.indexOf(pin.area),{x,y,w,h}=zones[i];
-  assert.ok(pin.x/16>=x && pin.x/16<x+w && pin.z/16>=y && pin.z/16<y+h);
+  assert.ok((pin.x+.5)/16>=x && (pin.x+.5)/16<x+w && (pin.z+.5)/16>=y && (pin.z+.5)/16<y+h);
   assert.ok(db[pin.item].icon!=null);
   assert.ok(readFileSync("public/zone"+i+".svg","utf8").includes('viewBox="0 0 '+w+' '+h+'"'));
 }
@@ -181,3 +181,9 @@ for(const [name,{pixels,matched,fallback,blank=[]}] of Object.entries(coverage))
   }
 }
 console.log("Verified artwork dimensions and every populated icon slot.");
+for (const [i,zone] of zones.entries()) {
+ const image=readFileSync('public/relief'+i+'.webp');
+ assert.equal(image.toString('ascii',8,16),'WEBPVP8 ');
+ assert.equal(image.readUInt16LE(26)&16383,zone.w*80);
+ assert.equal(image.readUInt16LE(28)&16383,zone.h*80);
+}

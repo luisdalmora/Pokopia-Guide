@@ -17,7 +17,7 @@ This is a development edition. Counts include forms and separate item IDs. No eq
 
 The album follows the community collection order where known. Unknown entries open the same detail panel as collected entries. Item printing and selected resource actions use item-acquisition.json from the credited database. Only target-matched drops with an identified source and no extra conditions are included.
 
-The six zone diagrams derive from 128 × 128 game tables in LD_C0_R.BIN. The region assignments and scale are inferred. The first little-endian zone code in each 25-byte cell determines its color. Cropping bounds and record IDs are in src/data/zones.json. Positions use (X/16 − x)/w and (Z/16 − y)/h with Y shown separately. The 194 catalog entries land inside populated cells. This is a consistency check. Exact visual alignment with the game remains unverified. The other layers preserve older custom pins and backgrounds.
+The six zone diagrams derive from 128 × 128 game tables in LD_C0_R.BIN. The region assignments and scale are inferred. The first little-endian zone code in each 25-byte cell determines its color. Cropping bounds and record IDs are in src/data/zones.json. Positions use ((X+0.5)/16 − x)/w and ((Z+0.5)/16 − y)/h with Y shown separately. The 194 catalog entries land inside populated cells. This is a consistency check. Exact visual alignment with the game remains unverified. The other layers preserve older custom pins and backgrounds.
 
 
 Run npm ci, npm test and npm run build with Node 22.12+ or 24. The test script runs vue-tsc for TypeScript modules and typed Vue components plus tests for catalog joins, profile validation, calculations,  service worker failure recovery. The existing JavaScript views use runtime verification. The GitHub workflow repeats installation, checks and the production build on pushes and pull requests.
@@ -37,3 +37,7 @@ Habitat discovery and construction have independent flags. A complete Habitat De
 ## Release 1.2.0
 
 Lossless WebP sheets use 20 columns and three rows. Each habitat has a 295 × 191 illustration centered in a square tile. Pokémon use a 156-pixel tile and items use 200 pixels. The original texture containers include extra padding. Artwork was compared by shape, color and position with the previous sheets. Uncertain matches retain the previous art and are listed in src/illustrations/coverage.json. Counts refer to distinct artwork, not checklist entries. Game containers, ROMs and personal data are excluded. The generator slices the small home set separately to keep larger sheets optional.
+
+## Release 1.3.0
+
+Maps opens on Surface. Select an icon or use Finds to center the item. A number groups nearby markers. Select Relief for all 194 catalog locations across six regions, including two Bleak Beach entries without surface projections. Blue to cream encodes relative height per region. The shaded contours interpolate signed cell values from LD_C0_R records listed in zones.json. They are estimates, not extracted HD screenshots. All-floor markers use the center of each catalog block at an assumed 16 blocks per grid cell. Y appears separately. Coordinates have not been verified in play.
