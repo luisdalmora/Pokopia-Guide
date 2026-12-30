@@ -187,3 +187,27 @@ for (const [i,zone] of zones.entries()) {
  assert.equal(image.readUInt16LE(26)&16383,zone.w*80);
  assert.equal(image.readUInt16LE(28)&16383,zone.h*80);
 }
+
+import { terrain, projectField } from "./src/data/fieldMap.mjs";
+const field = JSON.parse(readFileSync("src/data/field.json"));
+assert.equal(Object.keys(field.pickups).length, 194);
+const exceptions=[];
+for (const [j,b] of field.bounds.entries()) {
+  const data=readFileSync("public/field"+j+".dat");
+  const overview=terrain(data,b);
+  const layerPins=pins.filter(p=>p.area===areas[j]);
+  assert.equal(layerPins.length,[34,39,33,38,4,46][j]);
+  for (const pin of layerPins) {
+    const [placement,anchor,loot,rawID]=field.pickups[pin.id];
+    assert.ok(placement && anchor && loot);
+    if(pin.item!=='i'+rawID)exceptions.push([pin.item,rawID]);
+    const {left,top}=projectField(pin,b);
+    assert.equal(b.x+Math.floor(left*b.w/100),pin.x);
+    assert.equal(b.z+Math.floor(top*b.h/100),pin.z);
+    const offset=4*((pin.z-b.z)*b.w+pin.x-b.x)+3;
+    assert.equal(overview[offset],255);
+    assert.ok(terrain(data,b,pin.y).some(v=>v===255));
+  }
+}
+assert.deepEqual(exceptions,[['i1346',3377]]);
+console.log("Verified all 194 field projections, surfaces, cutaways and one known ID mismatch.");

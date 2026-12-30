@@ -41,3 +41,13 @@ Lossless WebP sheets use 20 columns and three rows. Each habitat has a 295 × 19
 ## Release 1.3.0
 
 Maps opens on Surface. Select an icon or use Finds to center the item. A number groups nearby markers. Select Relief for all 194 catalog locations across six regions, including two Bleak Beach entries without surface projections. Blue to cream encodes relative height per region. The shaded contours interpolate signed cell values from LD_C0_R records listed in zones.json. They are estimates, not extracted HD screenshots. All-floor markers use the center of each catalog block at an assumed 16 blocks per grid cell. Y appears separately. Coordinates have not been verified in play.
+
+## Release 1.4.0
+
+Field map is the default. Tap a pin or pick a name under Finds. View level hides faces above the pickup's Y coordinate. The six images are new renders of static game geometry with an original palette. They omit runtime-generated scenery and player changes. Dotted areas have no mapped surface. The other maps remain available for previous pins and screenshots.
+
+The input is the supplied 3.0.0 collection, LD_C0_R.BIN and LI_C0_R.IDX. Record 576 provides template placement. Template k uses record 8506+k for dimensions, pivot and local anchors, and 10554+k for run-length encoded block columns. World X and Z use 16 times the placement cell, plus its signed offset and half the template's padded square size, minus the pivot, plus the local coordinate. Y is the base height plus the local height. The renderer centers icons at X+0.5, Z+0.5. The original markers keep their progress IDs.
+
+Each entry in field.json records placement, anchor, reward row and raw ID. Records 1659 and 1227 connect all 194 locations to pickup rewards. The catalog and raw IDs agree on 193. In Bleak Beach (959,34,939), the game specifies 3377 while Xzonn indicates Resort light (1346). Its label is provisional. The check does not establish changes to a particular save.
+
+The .dat files contain derived visible heights and map palette classes, ordered top to bottom in each column with zero as separator. Run node render-fields.mjs to regenerate the overview WebPs, then npm test and npm run build. Android uses the Vercel origin through a Trusted Web Activity with a browser fallback. The signing key is excluded from this repository.

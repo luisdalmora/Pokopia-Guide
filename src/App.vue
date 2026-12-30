@@ -633,7 +633,7 @@ provide("guide", {
     <div v-if="!initialized && page === 'Dashboard'" role="status" class="loading">Loading progress…</div>
     <component v-else :is="views[page]" :key="page" />
     <footer v-if="page !== 'Maps'">
-      Pokopia Guide · Version 1.3.0 ·
+      Pokopia Guide · Version 1.4.0 ·
       <button @click="go('Sources')">Data & credits</button
       ><button @click="go('Backup & offline')">{{ offline }}</button>
     </footer>

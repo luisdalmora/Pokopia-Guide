@@ -152,3 +152,12 @@ nav.guideTabs>button{display:flex;flex:1 0 86px;border-radius:23px 23px 0 0;back
 .heightKey{display:inline-block;width:68px;vertical-align:middle;height:9px;border-radius:8px;background:linear-gradient(90deg,#28659a,#66cdd3,#f4df98,#8dc97c,#599b89,#878c82,#f3e5c6)}
 .mapPage .atlas .pin.chosen{outline:3px solid #ffdc50;box-shadow:0 0 0 6px #193e40,0 4px 15px #0005;z-index:2}
 .mapPage .scaleNote{max-width:calc(100% - 20px);text-align:center}
+.mapPage .atlas .fieldBoard .view,.fieldBoard .plane{background-color:transparent}
+.mapPage .atlas .fieldBoard{background:#478da7 radial-gradient(#ffffff38 1px,transparent 1px) center/14px 14px}
+.fieldBoard .plane{image-rendering:pixelated}
+.fieldBoard .pin{image-rendering:auto}
+.fieldBoard .selection button[aria-pressed]{background:var(--wine);color:#fff}
+.fieldBoard .selection small{font-variant-numeric:tabular-nums}
+.mapPage .atlas .fieldBoard{padding-bottom:66px}
+.mapPage .atlas .fieldBoard>.bar:first-child{bottom:6px;left:50%;transform:translateX(-50%);flex-wrap:nowrap;white-space:nowrap;max-width:100%;padding:4px 8px}
+.mapPage .atlas .fieldBoard .scaleNote{top:5px;font-size:11px}

@@ -12,6 +12,9 @@ import {
   Leaf,
   Heart,
 } from "lucide-vue-next";
+import fieldData from "../data/field.json";
+import {projectField} from "../data/fieldMap.mjs";
+import FieldSlice from "./FieldSlice.vue";
 import zones from "../data/zones.json";
 import Sprite from "./Sprite.vue";
 const p = defineProps([
@@ -70,7 +73,7 @@ async function setTerrain(e) {
 function locate(t) {
   sel.value = t;
   if(innerWidth<=1060)showList.value=false;
-  zoom(Math.max(2.5,scale.value));
+  zoom(Math.max(field.value?4:2.5,scale.value));
   const v = box.value.querySelector(".view");
   dx.value = (0.5 - t.left / 100) * v.clientWidth * scale.value;
   dy.value = (0.5 - t.top / 100) * v.clientHeight * scale.value;
@@ -90,10 +93,15 @@ const box = ref(),
   kind = ref("Resource");
 const region = computed(() => p.areas.indexOf(p.s.area));
 const zone=computed(()=>zones[region.value]);
-const floor = ref("Surface");
-const ratio=computed(()=>layer.value>=10 ? zone.value.w/zone.value.h : [481/477,533/548,469/533,686/689,1,1,1,471/532,1][layer.value] || 1);
+const floor = ref("Field map");
+const field=computed(()=>floor.value==="Field map");
+const bounds=computed(()=>fieldData.bounds[region.value]);
+const cutaway=ref(false), sliceError=ref(false);
+watch(sel,()=>{cutaway.value=false;sliceError.value=false});
+const sliceY=computed(()=>field.value && cutaway.value && sel.value && !sel.value.own ? sel.value.y : null);
+const ratio=computed(()=>field.value ? bounds.value.w/bounds.value.h : layer.value>=10 ? zone.value.w/zone.value.h : [481/477,533/548,469/533,686/689,1,1,1,471/532,1][layer.value] || 1);
 const layer = computed(() =>
-  ["Relief", "Game zones"].includes(floor.value) ? 10+region.value : floor.value === "Coordinates"
+  field.value ? 20+region.value : ["Relief", "Game zones"].includes(floor.value) ? 10+region.value : floor.value === "Coordinates"
     ? -1
     : floor.value === "Underground"
       ? region.value === 2
@@ -105,15 +113,13 @@ const floors = computed(() =>
   region.value === 6
     ? ["Coordinates"]
     : [
-        "Surface",
+        "Field map", "Surface",
         ...([2, 5].includes(region.value) ? ["Underground"] : []),
         "Relief", "Game zones", "Coordinates",
       ],
 );
 function autoFloor() {
-  const target = p.pins.find(t=>t.id===p.focus && t.area===p.s.area);
-  floor.value = !zone.value ? "Coordinates" : target?.layer === -1 ? "Relief"
-    : [7,8].includes(target?.layer) ? "Underground" : "Surface";
+  floor.value=zone.value ? "Field map" : "Coordinates";
 }
 autoFloor();
 watch(mapKey, loadTerrain, { immediate: true });
@@ -133,17 +139,17 @@ function full() {
   else el.classList.toggle("edge");
 }
 function frameFinds(){
- if(floor.value!=="Game zones" || !width.value || !height.value || placing.value || sel.value)return;
+ if((!field.value && floor.value!=="Game zones") || !width.value || !height.value || placing.value || sel.value)return;
  const visible=points.value;
  if(!visible.length)return;
  const bounds=k=>[Math.min(...visible.map(t=>t[k])),Math.max(...visible.map(t=>t[k]))];
  const [l,r]=bounds("left"),[a,b]=bounds("top");
  const view=box.value;
- const factor=Math.min(2.8,(view.clientWidth-85)/width.value*100/(r-l||1),(view.clientHeight-150)/height.value*100/(b-a||1));
+ const factor=Math.min(2.8,(view.clientWidth-85)/width.value*100/(r-l||1),(view.clientHeight-(field.value?195:150))/height.value*100/(b-a||1));
  if(factor<=1)return;
  zoom(factor);
  dx.value=(.5-(l+r)/200)*width.value*scale.value;
- dy.value=(.5-(a+b)/200)*height.value*scale.value-16;
+ dy.value=(.5-(a+b)/200)*height.value*scale.value-(field.value?0:16);
  clamp();
 }
 function reset() {
@@ -231,7 +237,7 @@ const points = computed(() => {
   const x = norm("x"),
     z = norm("z");
   return (
-    layer.value >= 10 ? a.map(t=>({...t,left:100*((t.x+.5)/16-zone.value.x)/zone.value.w,top:100*((t.z+.5)/16-zone.value.y)/zone.value.h})) : layer.value === -1
+    field.value ? a.map(t=>projectField(t,bounds.value)) : layer.value >= 10 ? a.map(t=>({...t,left:100*((t.x+.5)/16-zone.value.x)/zone.value.w,top:100*((t.z+.5)/16-zone.value.y)/zone.value.h})) : layer.value === -1
       ? a.map((t) => ({ ...t, left: x(t), top: z(t) }))
       : a.filter((t) => t.layer === layer.value)
   ).concat(
@@ -343,7 +349,7 @@ const marks = {
     Name your pin, then tap the map.
   </div>
   <div class="split atlas" :class="{withList:showList}">
-    <div class="board panel" :style="{'--ratio':ratio}" ref="box">
+    <div class="board panel" :class="{fieldBoard:field}" :style="{'--ratio':ratio}" ref="box">
       <div class="bar">
         <button aria-label="Zoom in" @click="zoom(scale * 1.4)"><Plus /></button
         ><button aria-label="Zoom out" @click="zoom(scale / 1.4)">
@@ -368,6 +374,7 @@ const marks = {
           class="plane"
           :style="{
             backgroundImage:
+              field ? (sliceY!=null ? 'none' : 'url(/field'+region+'.webp)') :
               layer >= 0 && personal
                 ? 'url(' + personal + ')'
                 : floor==='Relief' ? 'url(/relief'+region+'.webp)'
@@ -379,9 +386,11 @@ const marks = {
               'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')',
           }"
         >
+          <FieldSlice v-if="sliceY!=null" :area="region" :bounds="bounds" :ceiling="sliceY" @failure="cutaway=false;sliceError=true"/>
           <button
             v-for="t in groups"
             :key="t.id"
+            v-show="sliceY==null || t.id===sel?.id"
             class="pin"
             :aria-label="t.members.length>1 ? t.name + ' and ' + (t.members.length-1) + ' nearby' : t.name"
             :title="t.members.map(x=>x.name).join(' · ')"
@@ -404,7 +413,10 @@ const marks = {
           </button>
         </div>
       </div>
-      <small class="scaleNote" v-if="layer>=10 && !personal">
+      <small class="scaleNote" v-if="field && !placing">
+        {{ sliceError ? "Level unavailable · Showing overview" : sliceY!=null ? "Cutaway · Y "+sliceY : "Field map · All levels" }} <span v-if="!sel"> · Numbers group nearby finds</span>
+      </small>
+      <small class="scaleNote" v-else-if="layer>=10 && !personal">
         <template v-if="floor==='Relief'">Estimated relief · Low <i class="heightKey"></i> High · All floors</template>
         <template v-else>Game zones · estimated 16 blocks per cell</template>
       </small>
@@ -414,6 +426,7 @@ const marks = {
       <div v-if="sel" class="bar selection">
         <button aria-label="Close point" @click="sel=null">×</button>
         <select v-if="nearby.length>1" aria-label="Nearby finds" :value="sel.id" @change="locate(nearby.find(t=>t.id===$event.target.value))"><option v-for="m in nearby" :value="m.id">{{m.name}} · {{m.x}}, {{m.y}}, {{m.z}}</option></select>
+        <button v-if="field && !sel.own" @click="cutaway=!cutaway;sliceError=false" :aria-pressed="cutaway">{{cutaway ? "Show overview" : "View level "+sel.y}}</button>
         <button @click="toggle(sel.id)">
           {{ s.flags[sel.id] ? "✓ Found" : "Mark found" }}</button
         ><button @click="detail()">
@@ -421,7 +434,7 @@ const marks = {
         ><small>{{
           sel.own ? "Personal pin" : "X "+sel.x+" · Y "+sel.y+" · Z "+sel.z
         }}</small
-        ><button
+        ><small v-if="field && sel.item==='i1346'">Reward ID 3377 · item name unconfirmed</small><button
           v-if="sel.own"
           @click="
             s.pins = s.pins.filter((t) => t.id !== sel.id);
@@ -440,7 +453,12 @@ const marks = {
           {{ list.length }}</small
         >
       </div>
-      <details class="maptools" v-if="layer >= 0">
+      <details class="maptools" v-if="field">
+        <summary>How to read the map</summary>
+        <p>Colors show terrain reconstructed from game blocks. Dotted areas have no mapped surface. Each icon is centered on its pickup block. Numbers group nearby finds.</p>
+        <p>Choose a find to zoom in. View level hides surfaces above its Y coordinate. Your own buildings and changes may differ.</p>
+      </details>
+      <details class="maptools" v-else-if="layer >= 0">
         <summary>
           {{ personal ? "Your screenshot" : floor==="Relief"?"Relative height":layer>=10?"Zone boundaries":"Terrain estimate" }} · Map options
         </summary>
